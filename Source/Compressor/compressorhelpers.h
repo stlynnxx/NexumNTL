@@ -10,6 +10,7 @@
 #include "../Usrmor/usermorpheme.h"
 
 typedef struct {
+
     DynamicBuffers parent_morpheme;
     DynamicBuffers associator;
     DynamicBuffers association;

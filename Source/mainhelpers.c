@@ -350,6 +350,12 @@ EngramStore *engram_store_init(void) {
     }
 
     store->store_id.length = (size_t)result;
+    store->memkey_store.length =  0;
+    store->memkey_store.capacity = 0;
+    store->memkey_store.data = malloc(16);
+    store->association_store.length = 0;
+    store->association_store.capacity = 0;
+    store->association_store.data = malloc(16);
     return store;
 }
 
@@ -383,8 +389,12 @@ void engram_store_free(EngramStore *store) {
     }
 
     free(store->engrams);
+    free(store->memkey_store.data);
+    free(store->association_store.data);
     free(store);
 }
+
+
 void engram_append(const char *string, Engram *engram, int engram_append_flag) {
     if (string == NULL || engram == NULL) {
         fprintf(stderr, "engram_append: NULL argument\n");

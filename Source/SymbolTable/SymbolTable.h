@@ -86,6 +86,8 @@ typedef struct {
 
 
 typedef struct {
+    DynamicBuffers memkey_store;
+    DynamicBuffers association_store;
     DynamicBuffers store_id;
     Engram *engrams;
     size_t count;

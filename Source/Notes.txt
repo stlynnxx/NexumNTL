@@ -1524,3 +1524,13 @@ I actually already have an engram_build funciton in mainhelpers that it seems I 
 some updating since I wrote it for the modern design.
 
 Updates applied!
+
+
+11/29/2026-
+
+I'm in here again today, picking back up where I left off at yesterday.
+
+Before clearing the vocab form, I need to take the memkeys/associators and associations and set them aside essentially.
+
+I need to retain the relationship between memkey and association in this state. This will be done via the engram id, and
+the storage itself in the engram store?

@@ -189,6 +189,8 @@ void vocab_file_parse(FILE* vocab_file, Engram *engram) {
     int line_complpete = FALSE;
     int workingChar;
 
+    EngramStore *engram_store = engram_store_init();
+
     while ((workingChar = fgetc(vocab_file)) != EOF)
     {
         switch (workingChar) {
@@ -279,8 +281,9 @@ void vocab_file_parse(FILE* vocab_file, Engram *engram) {
                         (char)workingChar,
                         '\0'
                     };
-                    if (associator_check == TRUE) {
 
+                    // associator
+                    if (associator_check == TRUE) {
                         if (vocab_append_string(
                             vocab_form,
                             character,
@@ -306,10 +309,13 @@ void vocab_file_parse(FILE* vocab_file, Engram *engram) {
                         }
                         // append id_buffer to vocab_form
                         vocab_append_string(vocab_form,id_buffer,Engram_associatorID);
+                        EngramID engram_id = engram_create(engram_store);
                         // free the buffer
                         free(id_buffer);
 
                     }
+
+                    // association
                     else if (association_check == TRUE) {
                         if (vocab_append_string(
                             vocab_form,
@@ -335,10 +341,11 @@ void vocab_file_parse(FILE* vocab_file, Engram *engram) {
                         }
                         // append id_buffer to vocab_form
                         vocab_append_string(vocab_form,id_buffer,Engram_associationID);
+                        EngramID engram_id = engram_create(engram_store);
                         // free the buffer
                         free(id_buffer);
-
                     }
+
                     // Memkey
                     else if (name_token_check_one == TRUE) {
                         if (vocab_append_string(
@@ -365,6 +372,7 @@ void vocab_file_parse(FILE* vocab_file, Engram *engram) {
                         }
                         // append id_buffer to vocab_form
                         vocab_append_string(vocab_form,id_buffer,Engram_memkeyID);
+                        EngramID engram_id = engram_create(engram_store);
                         // free the buffer
                         free(id_buffer);
                     }
@@ -374,9 +382,12 @@ void vocab_file_parse(FILE* vocab_file, Engram *engram) {
     } // end of while
 }
 void engram_build(VocabForm *vocab_form, int control) {
-    Engram engram;
+    EngramStore *store = engram_store_init();
+    EngramID engram_id = engram_create(store);
     switch (control) {
-        case Engram_Memkey: {break;}
+        case Engram_Memkey: {
+            break;
+        }
     }
 }
 void line_parse(Export *export,ParserBuffers *pbuffers, InputForm *form, FILE* export_file) {
