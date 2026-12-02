@@ -116,35 +116,29 @@ int carryover_associator(
     return 0;
 }
 
-char generate_ID(VocabForm *vocab_form, int control) {
+const char *generate_ID(VocabForm *vocab_form, int control) {
     InputForm *engram_input_form = input_init();
     size_t val_length = 0;
     switch (control) {
+        case Engram_Memkey: {
+            return valuesSearch(
+                vocab_form->parent_morpheme.data
+            );
+
+            break;
+        }
         case Engram_Association: {
-            const char *value = valuesSearch(vocab_form->association.data);
-            if (value != NULL)
-            {
-                val_length = strlen(value);
-            }
-            return *value;
+            return valuesSearch(
+                vocab_form->association.data
+            );
+
             break;
         }
         case Engram_Associator: {
-            const char *value = valuesSearch(vocab_form->associator.data);
-            if (value != NULL)
-            {
-                val_length = strlen(value);
-            }
-            return *value;
-            break;
-        }
-        case Engram_Memkey: {
-            const char *value = valuesSearch(vocab_form->parent_morpheme.data);
-            if (value != NULL)
-            {
-                val_length = strlen(value);
-            }
-            return *value;
+            return valuesSearch(
+                vocab_form->associator.data
+            );
+
             break;
         }
         default: {
@@ -205,6 +199,29 @@ void vocab_file_parse(FILE* vocab_file, Engram *engram) {
                 if (open_brace_check_one == TRUE) {
                     name_token_check_one = TRUE;
                 }
+                if (open_brace_check_one == TRUE && memkey_check == UNSET) {
+                    // Generating ID and appending it to the buffer
+                    size_t buffer_length = strlen(id_buffer);
+                    size_t remaining = 50 - buffer_length;
+                    int result = snprintf(id_buffer + buffer_length,remaining,"%c%d",  generate_ID(vocab_form, Engram_Memkey));
+                    if (result < 0)
+                    {
+                        printf("Formatting failed.\n");
+                    }
+                    else if ((size_t)result >= remaining)
+                    {
+                        printf("Buffer capacity exceeded.\n");
+                    }
+                    else
+                    {
+                        printf("Successfully appended: %s\n", id_buffer);
+                    }
+                    // append id_buffer to vocab_form
+                    vocab_append_string(vocab_form,id_buffer,Engram_memkeyID);
+                    EngramID engram_id = engram_create(engram_store);
+                    // free the buffer
+                    free(id_buffer);
+                }
                 if (memkey_check == TRUE) {
                     name_token_check_two = TRUE;
                     name_token_check_one = UNSET;
@@ -224,6 +241,29 @@ void vocab_file_parse(FILE* vocab_file, Engram *engram) {
                     association_check = TRUE;
                     comma_check = UNSET;
                 }
+                if (association_check == TRUE) {
+                    // Generating ID and appending it to the buffer
+                    size_t buffer_length = strlen(id_buffer);
+                    size_t remaining = 50 - buffer_length;
+                    int result = snprintf(id_buffer + buffer_length,remaining,"%c%d",  generate_ID(vocab_form, Engram_Association));
+                    if (result < 0)
+                    {
+                        printf("Formatting failed.\n");
+                    }
+                    else if ((size_t)result >= remaining)
+                    {
+                        printf("Buffer capacity exceeded.\n");
+                    }
+                    else
+                    {
+                        printf("Successfully appended: %s\n", id_buffer);
+                    }
+                    // append id_buffer to vocab_form
+                    vocab_append_string(vocab_form,id_buffer,Engram_associationID);
+                    EngramID engram_id = engram_create(engram_store);
+                    // free the buffer
+                    free(id_buffer);
+                }
                 break;
             case COLON:
                 colon_check = TRUE;
@@ -233,6 +273,29 @@ void vocab_file_parse(FILE* vocab_file, Engram *engram) {
                     associator_check = TRUE;
                     associator_count++;
                     comma_check = UNSET;
+                }
+                if (associator_check == TRUE) {
+                    // Generating ID and appending it to the buffer
+                    size_t buffer_length = strlen(id_buffer);
+                    size_t remaining = 50 - buffer_length;
+                    int result = snprintf(id_buffer + buffer_length,remaining,"%c%d",  generate_ID(vocab_form, Engram_Associator));
+                    if (result < 0)
+                    {
+                        printf("Formatting failed.\n");
+                    }
+                    else if ((size_t)result >= remaining)
+                    {
+                        printf("Buffer capacity exceeded.\n");
+                    }
+                    else
+                    {
+                        printf("Successfully appended: %s\n", id_buffer);
+                    }
+                    // append id_buffer to vocab_form
+                    vocab_append_string(vocab_form,id_buffer,Engram_associatorID);
+                    EngramID engram_id = engram_create(engram_store);
+                    // free the buffer
+                    free(id_buffer);
                 }
                 break;
             case SEMICOLON:
@@ -291,30 +354,8 @@ void vocab_file_parse(FILE* vocab_file, Engram *engram) {
                             ) != 0) {
                             fprintf(stderr, "Failed to append associator.\n");
                        }
-                        // Generating ID and appending it to the buffer
-                        size_t buffer_length = strlen(id_buffer);
-                        size_t remaining = 50 - buffer_length;
-                        int result = snprintf(id_buffer + buffer_length,remaining,"%c%d",  generate_ID(vocab_form, Engram_Associator));
-                        if (result < 0)
-                        {
-                            printf("Formatting failed.\n");
-                        }
-                        else if ((size_t)result >= remaining)
-                        {
-                            printf("Buffer capacity exceeded.\n");
-                        }
-                        else
-                        {
-                            printf("Successfully appended: %s\n", id_buffer);
-                        }
-                        // append id_buffer to vocab_form
-                        vocab_append_string(vocab_form,id_buffer,Engram_associatorID);
-                        EngramID engram_id = engram_create(engram_store);
-                        // free the buffer
-                        free(id_buffer);
 
                     }
-
                     // association
                     else if (association_check == TRUE) {
                         if (vocab_append_string(
@@ -323,29 +364,7 @@ void vocab_file_parse(FILE* vocab_file, Engram *engram) {
                             Engram_Association) != 0) {
                             fprintf(stderr, "Failed to append association.\n");
                        }
-                        // Generating ID and appending it to the buffer
-                        size_t buffer_length = strlen(id_buffer);
-                        size_t remaining = 50 - buffer_length;
-                        int result = snprintf(id_buffer + buffer_length,remaining,"%c%d",  generate_ID(vocab_form, Engram_Association));
-                        if (result < 0)
-                        {
-                            printf("Formatting failed.\n");
-                        }
-                        else if ((size_t)result >= remaining)
-                        {
-                            printf("Buffer capacity exceeded.\n");
-                        }
-                        else
-                        {
-                            printf("Successfully appended: %s\n", id_buffer);
-                        }
-                        // append id_buffer to vocab_form
-                        vocab_append_string(vocab_form,id_buffer,Engram_associationID);
-                        EngramID engram_id = engram_create(engram_store);
-                        // free the buffer
-                        free(id_buffer);
                     }
-
                     // Memkey
                     else if (name_token_check_one == TRUE) {
                         if (vocab_append_string(
@@ -354,27 +373,6 @@ void vocab_file_parse(FILE* vocab_file, Engram *engram) {
                        Engram_Memkey) != 0) {
                             fprintf(stderr, "Failed to append association.\n");
                        }
-                        // Generating ID and appending it to the buffer
-                        size_t buffer_length = strlen(id_buffer);
-                        size_t remaining = 50 - buffer_length;
-                        int result = snprintf(id_buffer + buffer_length,remaining,"%c%d",  generate_ID(vocab_form, Engram_Memkey));
-                        if (result < 0)
-                        {
-                            printf("Formatting failed.\n");
-                        }
-                        else if ((size_t)result >= remaining)
-                        {
-                            printf("Buffer capacity exceeded.\n");
-                        }
-                        else
-                        {
-                            printf("Successfully appended: %s\n", id_buffer);
-                        }
-                        // append id_buffer to vocab_form
-                        vocab_append_string(vocab_form,id_buffer,Engram_memkeyID);
-                        EngramID engram_id = engram_create(engram_store);
-                        // free the buffer
-                        free(id_buffer);
                     }
                 }
                 break;

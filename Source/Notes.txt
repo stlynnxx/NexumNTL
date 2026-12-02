@@ -1534,3 +1534,15 @@ Before clearing the vocab form, I need to take the memkeys/associators and assoc
 
 I need to retain the relationship between memkey and association in this state. This will be done via the engram id, and
 the storage itself in the engram store?
+
+11/30/2026-
+
+I've put ID generation with the character processing phase of vocab_line_parse, I need to move it to after a given term
+is fully parsed.
+
+12/1/2026-
+
+It's been a long day so I'm sitting down for a late night coding session, but, i'm here regardless.
+
+Let's see what we can do!
+
