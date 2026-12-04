@@ -1546,3 +1546,9 @@ It's been a long day so I'm sitting down for a late night coding session, but, i
 
 Let's see what we can do!
 
+12/4/2026-
+
+I'm back today, getting things fixed up in vocab_line_parse still. I moved ID generation to better spots and a few other
+things, and still need to do a few more things in here before moving on.
+
+
