@@ -1551,4 +1551,11 @@ Let's see what we can do!
 I'm back today, getting things fixed up in vocab_line_parse still. I moved ID generation to better spots and a few other
 things, and still need to do a few more things in here before moving on.
 
+12/6/2026-
+
+I've had an ill dog to tend to now for the last few days, but I am again back now!
+
+Still hoping to meet that goal although it's getting tighter and tighter every day obviously.
+It's kind of hard to believe that it's already December.
+
 

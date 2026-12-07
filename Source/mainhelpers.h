@@ -22,7 +22,7 @@ typedef enum {
 
 inline Engram* engram_helpers(EngramStore *store);
 inline void engram_append(const char *string, Engram *engram, int engram_append_flag);
-inline EngramID engram_create(EngramStore *store);
+inline Engram *engram_create(EngramStore *store);
 inline Engram *engram_get(EngramStore *store, EngramID id);
 inline void engram_store_free(EngramStore *store);
 inline EngramStore *engram_store_init(void);

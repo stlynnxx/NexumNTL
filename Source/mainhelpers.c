@@ -315,7 +315,7 @@ EngramStore *engram_store_init(void) {
         return NULL;
     }
     store->capacity = 1000;
-    store->next_id = 1;
+    store->branch_number = 1;
     store->engrams = calloc(
         store->capacity,
         sizeof *store->engrams
@@ -358,21 +358,21 @@ EngramStore *engram_store_init(void) {
     store->association_store.data = malloc(16);
     return store;
 }
-
-EngramID engram_create(EngramStore *store) {
+Engram *engram_create(EngramStore *store) {
     if (store == NULL ||
-        store->count >= store->capacity ||
-        store->next_id == UINT64_MAX) {
-        return 0;
+        store->engrams == NULL ||
+        store->count >= store->capacity) {
+        return NULL;
         }
 
     size_t index = store->count;
     Engram *engram = &store->engrams[index];
+
     *engram = (Engram){0};
-    engram->id = store->next_id;
-    store->next_id++;
+
     store->count++;
-    return engram->id;
+
+    return engram;
 }
 
 Engram *engram_get(EngramStore *store, EngramID id) {

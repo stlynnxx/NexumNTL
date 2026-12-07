@@ -115,7 +115,51 @@ int carryover_associator(
 
     return 0;
 }
+int engram_id_build(EngramStore *store, Engram *engram, VocabForm *vocab_form) {
+    if (store == NULL || engram == NULL || vocab_form == NULL) {
+        return -1;
+    }
 
+    size_t required = store->store_id.length + 1;
+    engram->id.data = malloc(required);
+    if (engram->id.data == NULL) {
+        return -1;
+    }
+    engram->id.capacity = required;
+    engram->id.length = 0;
+    // Appending Store ID
+    memcpy(engram->id.data,store->store_id.data,store->store_id.length);
+    engram->id.length = store->store_id.length;
+    engram->id.data[engram->id.length] = '\0';
+    // Branch ID
+    
+    char branch_id[32];
+
+    int result = snprintf(
+        branch_id,
+        sizeof(branch_id),
+        "B%02u",
+        store->branch_number
+    );
+
+    if (result < 0 || (size_t)result >= sizeof(branch_id)) {
+        return -1;
+    }
+
+    // Expanding for Branch ID
+    size_t branch_length = (size_t)result;
+    required = engram->id.length + branch_length + 1;
+    char *temp = realloc(engram->id.data, required);
+    if (temp == NULL) {
+        return -1;
+    }
+    engram->id.data = temp;
+    engram->id.capacity = required;
+    memcpy(engram->id.data + engram->id.length,branch_id,branch_length);
+    engram->id.length += branch_length;
+    engram->id.data[engram->id.length] = '\0';
+    return 0;
+}
 
 int engram_build(EngramStore *store, VocabForm *vocab_form) {
     if (store == NULL || vocab_form == NULL) {
@@ -131,19 +175,22 @@ int engram_build(EngramStore *store, VocabForm *vocab_form) {
     }
 
     // Engram creation
-    size_t index = store->count;
-    EngramID engram_id = engram_create(store);
-    if (engram_id == 0) {
+    Engram *engram = engram_create(store);
+
+    if (engram == NULL) {
         return -1;
     }
-    Engram *engram = &store->engrams[index];
-    engram_append(vocab_form->parent_morpheme.data,engram,Engram_Memkey);
 
     // Memory key population
+    engram_append(vocab_form->parent_morpheme.data,engram,Engram_Memkey);
+
 
     // Association population
+    engram_append(vocab_form->association.data,engram,Engram_Association);
+
 
     // Associator population
+    engram_append(vocab_form->associator.data,engram,Engram_Associator);
 
     // Identifier construction
 
@@ -444,7 +491,6 @@ void vocab_file_parse(FILE* vocab_file, Engram *engram) {
         } // End of switch
     } // End of while
 }
-
 void line_parse(Export *export,ParserBuffers *pbuffers, InputForm *form, FILE* export_file) {
     int control;
     char *workingChar;

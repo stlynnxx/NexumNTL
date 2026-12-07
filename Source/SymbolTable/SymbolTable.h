@@ -74,7 +74,7 @@ typedef struct {
     MemoryKey *associationBank;
 } Associator;
 
-typedef uint64_t EngramID;
+typedef DynamicBuffers EngramID;
 
 typedef struct {
     EngramID id;
@@ -83,8 +83,6 @@ typedef struct {
     Associator *associator;
 } Engram;
 
-
-
 typedef struct {
     DynamicBuffers memkey_store;
     DynamicBuffers association_store;
@@ -92,7 +90,7 @@ typedef struct {
     Engram *engrams;
     size_t count;
     size_t capacity;
-    EngramID next_id;
+    unsigned int branch_number;
 } EngramStore;
 
 typedef struct {
