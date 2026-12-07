@@ -97,6 +97,12 @@ typedef struct {
     DynamicBuffers memoryKeys;
 } MemoryKeyStore;
 
+typedef struct {
+    EngramStore **stores;
+    size_t count;
+    size_t capacity;
+} EngramTrie;
+
 
 // These structs are the buffer for the matrix; only columns need to be expanded.
 typedef struct {

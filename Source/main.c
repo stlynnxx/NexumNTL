@@ -226,8 +226,8 @@ int run(int agency_opt, const char *morpheme, int *encoded_value, int agent_morp
 
 
             case ENGRAM_CREATE: {
-                // EngramAppendFlag engram_append_flag;
-                // init engram_store
+                // This case handles creating an engram trie from an uploaded .nexc file
+
                 EngramStore *store = engram_store_init();
                 if (store == NULL) {
                     return EXIT_FAILURE;
@@ -238,7 +238,12 @@ int run(int agency_opt, const char *morpheme, int *encoded_value, int agent_morp
                 }
                 vocab_fp = load_vocab_file(*vocab_path);
                 // Parse vocab file
-                vocab_file_parse(vocab_fp, engram);
+                store = vocab_file_parse(vocab_fp);
+
+                if (store == NULL) {
+                    return -1;
+                }
+
 
                 // Build parent engram
                 // build branch for each associator

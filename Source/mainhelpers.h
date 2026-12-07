@@ -25,7 +25,7 @@ inline void engram_append(const char *string, Engram *engram, int engram_append_
 inline Engram *engram_create(EngramStore *store);
 inline Engram *engram_get(EngramStore *store, EngramID id);
 inline void engram_store_free(EngramStore *store);
-inline EngramStore *engram_store_init(void);
+inline EngramStore *engram_store_init(unsigned int store_number);
 inline int scan_directory(const char *dir_path, const char *extension, FileList *list);
 inline void free_file_list(FileList *list);
 static int get_filename(InputForm *form,int output, int opt);

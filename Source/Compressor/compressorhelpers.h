@@ -20,7 +20,7 @@ typedef struct {
 
 } VocabForm;
 
-inline void vocab_file_parse(FILE* vocab_file, Engram *engram);
+inline EngramStore *vocab_file_parse(FILE *vocab_file);
 
 inline int vocab_append_bytes(VocabForm *vocab_form,const void *bytes,size_t length,int control_flag);
 inline int vocab_append_string(VocabForm *vocab_form, char *string, int control_flag);

@@ -1559,3 +1559,15 @@ Still hoping to meet that goal although it's getting tighter and tighter every d
 It's kind of hard to believe that it's already December.
 
 
+I've gotten quite a bit done today. I've not been journaling much as i'm trying to just get through
+this last bit of engram logic here as after that I can move onto reviewing and debugging. I am ready to get somewhere!
+I hate the feeling of spinning my tires.
+
+12/7/2026-
+
+Back again this morning; there isn't a day to waste!
+
+I've made it out of vocab_file_parse, finally, and havbe been working on the engram trie init and add store
+functions. Next I need to work on a function for incrementing the engram store id as a new store is added to a given
+trie.
+

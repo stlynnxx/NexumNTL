@@ -115,6 +115,63 @@ int carryover_associator(
 
     return 0;
 }
+
+// Universal buffer functions
+void buffer_reset(DynamicBuffers *buffer) {
+    if (buffer == NULL) return;
+
+    buffer->length = 0;
+
+    if (buffer->data != NULL && buffer->capacity > 0) {
+        buffer->data[0] = '\0';
+    }
+}
+
+int buffer_append(DynamicBuffers *buffer,
+                  const char *data,
+                  size_t length) {
+
+    if (buffer == NULL || data == NULL) {
+        return -1;
+    }
+
+    if (length > SIZE_MAX - buffer->length - 1) {
+        return -1;
+    }
+
+    size_t required = buffer->length + length + 1;
+
+    if (required > buffer->capacity) {
+        char *temp = realloc(buffer->data, required);
+
+        if (temp == NULL) {
+            return -1;
+        }
+
+        buffer->data = temp;
+        buffer->capacity = required;
+    }
+
+    memcpy(buffer->data + buffer->length, data, length);
+
+    buffer->length += length;
+    buffer->data[buffer->length] = '\0';
+
+    return 0;
+}
+
+void vocab_form_reset(VocabForm *vocab_form) {
+    if (vocab_form == NULL) return;
+
+    buffer_reset(&vocab_form->parent_morpheme);
+    buffer_reset(&vocab_form->associator);
+    buffer_reset(&vocab_form->association);
+
+    buffer_reset(&vocab_form->memkey_ID);
+    buffer_reset(&vocab_form->associator_ID);
+    buffer_reset(&vocab_form->association_ID);
+}
+
 int engram_id_build(EngramStore *store, Engram *engram, VocabForm *vocab_form) {
     if (store == NULL || engram == NULL || vocab_form == NULL) {
         return -1;
@@ -132,7 +189,7 @@ int engram_id_build(EngramStore *store, Engram *engram, VocabForm *vocab_form) {
     engram->id.length = store->store_id.length;
     engram->id.data[engram->id.length] = '\0';
     // Branch ID
-    
+
     char branch_id[32];
 
     int result = snprintf(
@@ -183,17 +240,42 @@ int engram_build(EngramStore *store, VocabForm *vocab_form) {
 
     // Memory key population
     engram_append(vocab_form->parent_morpheme.data,engram,Engram_Memkey);
-
-
     // Association population
     engram_append(vocab_form->association.data,engram,Engram_Association);
-
-
     // Associator population
     engram_append(vocab_form->associator.data,engram,Engram_Associator);
-
     // Identifier construction
-
+    if (engram_id_build(store, engram, vocab_form) != 0) {
+        return -1;
+    }
+    // Memory key ID
+    if (buffer_append(
+        &engram->id,
+        vocab_form->memkey_ID.data,
+        vocab_form->memkey_ID.length
+    ) != 0) {
+        return -1;
+    }
+    // Association ID
+    if (vocab_form->association_ID.length > 0) {
+        if (buffer_append(
+            &engram->id,
+            vocab_form->association_ID.data,
+            vocab_form->association_ID.length
+        ) != 0) {
+            return -1;
+        }
+    }
+    // Associator ID
+    if (vocab_form->associator_ID.length > 0) {
+        if (buffer_append(
+            &engram->id,
+            vocab_form->associator_ID.data,
+            vocab_form->associator_ID.length
+        ) != 0) {
+            return -1;
+        }
+    }
     return 0;
 }
 const char *generate_ID(VocabForm *vocab_form, int control) {
@@ -222,15 +304,25 @@ const char *generate_ID(VocabForm *vocab_form, int control) {
     }
 }
 
-void vocab_file_parse(FILE* vocab_file, Engram *engram) {
+int vocab_form_free(VocabForm *vocab_form) {
+    free(vocab_form->parent_morpheme.data);
+    free(vocab_form->association.data);
+    free(vocab_form->associator.data);
+    free(vocab_form);
+    return 0;
+}
+
+EngramStore *vocab_file_parse(FILE *vocab_file) {
+
     Row row = {0};
     row_init(&row);
 
     VocabForm *vocab_form = vocab_form_init();
     if (vocab_form == NULL) {
         fprintf(stderr, "Failed to initialize vocabulary form.\n");
-        return;
+        return NULL;
     }
+
 
     int open_brace_check_one = FALSE;
     int open_brace_check_two = FALSE;
@@ -252,7 +344,13 @@ void vocab_file_parse(FILE* vocab_file, Engram *engram) {
     size_t association_start = 0;
     size_t associator_start = 0;
 
+
     EngramStore *engram_store = engram_store_init();
+
+    if (engram_store == NULL) {
+        vocab_form_free(vocab_form);
+        return NULL;
+    }
 
     while ((workingChar = fgetc(vocab_file)) != EOF)
     {
@@ -403,6 +501,28 @@ void vocab_file_parse(FILE* vocab_file, Engram *engram) {
                 }
 
                 // Reset VocabForm and parser state
+                vocab_form_reset(vocab_form);
+
+                open_brace_check_one = FALSE;
+                open_brace_check_two = FALSE;
+                semicolon_check = FALSE;
+                memkey_check = FALSE;
+                colon_check = FALSE;
+                association_check = FALSE;
+                bank_enter_check = FALSE;
+                associator_check = FALSE;
+                name_token_check_one = FALSE;
+                name_token_check_two = FALSE;
+                comma_check = FALSE;
+                close_brace_check = FALSE;
+                line_complpete = FALSE;
+
+                associator_count = 0;
+                association_count = 0;
+                association_start = 0;
+                associator_start = 0;
+
+                break;
                 break;
 
             case COMMA:
@@ -490,6 +610,8 @@ void vocab_file_parse(FILE* vocab_file, Engram *engram) {
                 break;
         } // End of switch
     } // End of while
+    vocab_form_free(vocab_form);
+    return engram_store;
 }
 void line_parse(Export *export,ParserBuffers *pbuffers, InputForm *form, FILE* export_file) {
     int control;

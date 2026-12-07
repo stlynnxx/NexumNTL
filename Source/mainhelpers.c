@@ -307,9 +307,49 @@ void in_file_to_nexc_cleanup(FILE* in_file, Export *export_form, InputForm *form
     input_free(form);
     // export_form cleanup
     export_form_free(export_form);
+
+}
+int engram_store_id_increment(EngramStore *store) {
+    store->store_id.capacity++;
+    return 0;
 }
 
-EngramStore *engram_store_init(void) {
+int engram_trie_add_store(EngramTrie *trie, EngramStore *store) {
+    if (trie == NULL || store == NULL) {
+        return -1;
+    }
+    if (trie->count >= trie->capacity) {
+        if (trie->capacity > SIZE_MAX / 2 / sizeof(EngramStore *)) {
+            return -1;
+        }
+        size_t new_capacity = trie->capacity * 2;
+        EngramStore **temp = realloc(trie->stores,new_capacity * sizeof(EngramStore *));
+        if (temp == NULL) {
+            return -1;
+        }
+        trie->stores = temp;
+        trie->capacity = new_capacity;
+    }
+    trie->stores[trie->count] = store;
+    trie->count++;
+    return 0;
+}
+
+EngramTrie *engram_trie_init(void) {
+    EngramTrie *engram_trie = calloc(1, sizeof(*engram_trie));
+    if (engram_trie == NULL) {
+        return NULL;
+    }
+    engram_trie->capacity = 10;
+    engram_trie->count = 0;
+    engram_trie->stores = calloc(engram_trie->capacity,sizeof(EngramStore *));
+    if (engram_trie->stores == NULL) {
+        free(engram_trie);
+        return NULL;
+    }
+    return engram_trie;
+}
+EngramStore *engram_store_init(unsigned int store_number) {
     EngramStore *store = calloc(1, sizeof *store);
     if (store == NULL) {
         return NULL;
@@ -339,7 +379,7 @@ EngramStore *engram_store_init(void) {
     int result = snprintf(
     store->store_id.data,
     store->store_id.capacity,
-    "S%02d", 1);
+    "S%02d", store_number);
 
     if (result < 0 ||
     (size_t)result >= store->store_id.capacity) {
