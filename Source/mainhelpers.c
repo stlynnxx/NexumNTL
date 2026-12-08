@@ -309,9 +309,18 @@ void in_file_to_nexc_cleanup(FILE* in_file, Export *export_form, InputForm *form
     export_form_free(export_form);
 
 }
-int engram_store_id_increment(EngramStore *store) {
-    store->store_id.capacity++;
-    return 0;
+EngramStore *engram_trie_get_store(EngramTrie *trie,const char *store_id) {
+    int strcmprtn;
+    for (size_t i = 0; i < trie->count; i++) {
+        EngramStore *store = trie->stores[i];
+
+        strcmprtn = strcmp(store->store_id.data, store_id);
+
+        if (strcmprtn == 0) {
+            return store;
+        }
+    }
+    return NULL;
 }
 
 int engram_trie_add_store(EngramTrie *trie, EngramStore *store) {
@@ -379,7 +388,7 @@ EngramStore *engram_store_init(unsigned int store_number) {
     int result = snprintf(
     store->store_id.data,
     store->store_id.capacity,
-    "S%02d", store_number);
+    "S%02u", store_number);
 
     if (result < 0 ||
     (size_t)result >= store->store_id.capacity) {
@@ -391,10 +400,10 @@ EngramStore *engram_store_init(unsigned int store_number) {
 
     store->store_id.length = (size_t)result;
     store->memkey_store.length =  0;
-    store->memkey_store.capacity = 0;
+    store->memkey_store.capacity = 16;
     store->memkey_store.data = malloc(16);
     store->association_store.length = 0;
-    store->association_store.capacity = 0;
+    store->association_store.capacity = 16;
     store->association_store.data = malloc(16);
     return store;
 }
@@ -521,23 +530,58 @@ void engram_append(const char *string, Engram *engram, int engram_append_flag) {
             return;
     }
 }
-
-Engram* engram_helpers(EngramStore *store) {
-    // Generating Engram and Engram ID
-    EngramID id = engram_create(store);
-
-    if (id == 0) {
-        engram_store_free(store);
-        perror("ID failure");
+size_t engram_trie_export_size(const EngramTrie *trie) {
+    if (trie == NULL) {
+        return 0;
     }
-    // Fetching generated engram from the store
-    Engram *engram = engram_get(store, id);
+    size_t total_size = 0;
+    // store level
+    for (size_t i = 0; i < trie->count; i++) {
+        EngramStore *store = trie->stores[i];
 
-    if (engram == NULL) {
-        engram_store_free(store);
-        perror("engram ");
+        total_size += store->store_id.length + 1;
+
+        // engram level
+        for (size_t j = 0; j < store->count; j++) {
+            Engram *engram = &store->engrams[j];
+            total_size += engram->id.length + 1;
+            total_size += engram->key.key.length + 1;
+
+            if (engram->associationBank != NULL && engram->associationBank->associationBank != NULL) {
+                total_size += engram->associationBank->associationBank->associations.length + 1;
+            }
+
+            if (engram->associator != NULL) {
+                total_size += engram->associator->key.key.length + 1;
+
+                if (engram->associator->associationBank != NULL &&
+                    engram->associator->associationBank->associationBank != NULL) {
+
+                    total_size += engram->associator->associationBank
+                                        ->associationBank->associations.length + 1;
+                    }
+            }
+
+        }
+
     }
-    return engram;
+    return total_size;
+}
+
+int trie_traverse(EngramTrie *trie, const char *store_id) {
+    if (trie == NULL) {
+        return -1;
+    }
+    if (store_id == NULL) {
+        return -1;
+    }
+
+    EngramStore *store = engram_trie_get_store(trie, store_id);
+    if (store == NULL) {
+        return -1;
+    }
+
+    return 0;
 }
 
 void main_general_cleanup();

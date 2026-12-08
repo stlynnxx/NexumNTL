@@ -103,6 +103,12 @@ typedef struct {
     size_t capacity;
 } EngramTrie;
 
+typedef struct {
+    uint32_t version;
+    uint64_t total_size;
+    uint64_t store_count;
+    uint64_t stores_offset;
+} EngramExportHeader;
 
 // These structs are the buffer for the matrix; only columns need to be expanded.
 typedef struct {

@@ -312,7 +312,7 @@ int vocab_form_free(VocabForm *vocab_form) {
     return 0;
 }
 
-EngramStore *vocab_file_parse(FILE *vocab_file) {
+EngramStore *vocab_file_parse(FILE *vocab_file,unsigned int store_number) {
 
     Row row = {0};
     row_init(&row);
@@ -345,7 +345,7 @@ EngramStore *vocab_file_parse(FILE *vocab_file) {
     size_t associator_start = 0;
 
 
-    EngramStore *engram_store = engram_store_init();
+    EngramStore *engram_store = engram_store_init(store_number);
 
     if (engram_store == NULL) {
         vocab_form_free(vocab_form);

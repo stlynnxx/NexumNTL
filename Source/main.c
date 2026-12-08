@@ -226,28 +226,30 @@ int run(int agency_opt, const char *morpheme, int *encoded_value, int agent_morp
 
 
             case ENGRAM_CREATE: {
+                int trie_return;
+
                 // This case handles creating an engram trie from an uploaded .nexc file
-
-                EngramStore *store = engram_store_init();
-                if (store == NULL) {
-                    return EXIT_FAILURE;
-                }
-                Engram *engram = engram_helpers(store);
-                if (!morpheme) {
-                    perror("Empty Morpheme error");
-                }
-                vocab_fp = load_vocab_file(*vocab_path);
-                // Parse vocab file
-                store = vocab_file_parse(vocab_fp);
-
-                if (store == NULL) {
+                EngramTrie *engram_trie = engram_trie_init();
+                if (engram_trie == NULL) {
                     return -1;
                 }
 
+                vocab_fp = load_vocab_file(*vocab_path);
 
-                // Build parent engram
-                // build branch for each associator
+                unsigned int store_number = (unsigned int)(engram_trie->count + 1);
+
+                // Parse vocab file
+                EngramStore *store = vocab_file_parse(vocab_fp, store_number);
+                if (store == NULL) {
+                    return -1;
+                }
+                trie_return = engram_trie_add_store(engram_trie, store);
+                if (trie_return != 0) {
+                    return -1;
+                }
+                // 
                 break;
+
             }
             break; // AGENT BREAK
         }

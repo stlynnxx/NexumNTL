@@ -1567,7 +1567,18 @@ I hate the feeling of spinning my tires.
 
 Back again this morning; there isn't a day to waste!
 
-I've made it out of vocab_file_parse, finally, and havbe been working on the engram trie init and add store
+I've made it out of vocab_file_parse, finally, and have been working on the engram trie init and add store
 functions. Next I need to work on a function for incrementing the engram store id as a new store is added to a given
 trie.
+
+12/8/2026-
+
+The question that stands now is, what do we do with the trie?
+
+We've been moving fast this morning, and i'm working on exporting the trie to the agent through shared memory.
+First i'm establishing meta data and offsets so that the python can decipher what the C is leaving for it to read and
+then figuring out how exactly I am going to get all of the data into the memory location correctly. We're so close that
+I don't want to stop! But I need to take a break so I thought I'd catch the journal up before I do.
+
+Whenever we get back, we need to pick back up at metadata.
 
