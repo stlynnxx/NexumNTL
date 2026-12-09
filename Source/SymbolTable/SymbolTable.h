@@ -110,6 +110,26 @@ typedef struct {
     uint64_t stores_offset;
 } EngramExportHeader;
 
+typedef struct {
+    uint64_t offset;
+    uint64_t length;
+} EngramExportString;
+
+typedef struct {
+    EngramExportString store_id;
+    uint64_t engrams_offset;
+    uint64_t engram_count;
+} EngramExportStore;
+
+typedef struct {
+    EngramExportString engram;
+    EngramExportString memkey;
+    EngramExportString associator;
+    EngramExportString association_bank;
+    EngramExportString associator_association_bank;
+} EngramExportRecord;
+
+
 // These structs are the buffer for the matrix; only columns need to be expanded.
 typedef struct {
     DynamicBuffers *cols;

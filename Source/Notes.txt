@@ -1582,3 +1582,11 @@ I don't want to stop! But I need to take a break so I thought I'd catch the jour
 
 Whenever we get back, we need to pick back up at metadata.
 
+12/9/2026-
+
+I did end up coming back yesterday and making a bit more progress on setting up the metadata for the data within the
+shared memory, and now we're back!
+
+I circled back to engram build id to include the @ for associators within the ID form of a given branch. That gives
+us a clear way to determine associators without additional logic or lookups.
+

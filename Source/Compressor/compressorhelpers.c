@@ -268,6 +268,10 @@ int engram_build(EngramStore *store, VocabForm *vocab_form) {
     }
     // Associator ID
     if (vocab_form->associator_ID.length > 0) {
+        if (buffer_append(&engram->id, "@", 1) != 0) {
+            return -1;
+        }
+
         if (buffer_append(
             &engram->id,
             vocab_form->associator_ID.data,
@@ -278,6 +282,8 @@ int engram_build(EngramStore *store, VocabForm *vocab_form) {
     }
     return 0;
 }
+
+
 const char *generate_ID(VocabForm *vocab_form, int control) {
     if (vocab_form == NULL) {
         return NULL;

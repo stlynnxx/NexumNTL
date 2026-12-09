@@ -534,16 +534,17 @@ size_t engram_trie_export_size(const EngramTrie *trie) {
     if (trie == NULL) {
         return 0;
     }
-    size_t total_size = 0;
+    size_t total_size = sizeof(EngramExportHeader);
     // store level
     for (size_t i = 0; i < trie->count; i++) {
         EngramStore *store = trie->stores[i];
-
+        total_size += sizeof(EngramExportStore);
         total_size += store->store_id.length + 1;
 
         // engram level
         for (size_t j = 0; j < store->count; j++) {
             Engram *engram = &store->engrams[j];
+            total_size += sizeof(EngramExportRecord);
             total_size += engram->id.length + 1;
             total_size += engram->key.key.length + 1;
 
