@@ -530,6 +530,18 @@ void engram_append(const char *string, Engram *engram, int engram_append_flag) {
             return;
     }
 }
+static int checked_size_add(size_t *total, size_t amount) {
+    if (total == NULL) {
+        return -1;
+    }
+    if (amount > SIZE_MAX - *total) {
+        return -1;
+    }
+    total += amount;
+    return 0;
+}
+
+
 size_t engram_trie_export_size(const EngramTrie *trie) {
     if (trie == NULL) {
         return 0;
@@ -544,8 +556,12 @@ size_t engram_trie_export_size(const EngramTrie *trie) {
         // engram level
         for (size_t j = 0; j < store->count; j++) {
             Engram *engram = &store->engrams[j];
-            total_size += sizeof(EngramExportRecord);
-            total_size += engram->id.length + 1;
+            if (checked_size_add(&total_size, sizeof(EngramExportRecord)) != 0) {
+                return 0;
+            }
+            if (checked_size_add(&total_size, engram->id.length) != 0 || checked_size_add(&total_size, 1) != 0) {
+                return 0;
+            }
             total_size += engram->key.key.length + 1;
 
             if (engram->associationBank != NULL && engram->associationBank->associationBank != NULL) {

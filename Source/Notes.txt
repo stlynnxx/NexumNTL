@@ -1590,3 +1590,6 @@ shared memory, and now we're back!
 I circled back to engram build id to include the @ for associators within the ID form of a given branch. That gives
 us a clear way to determine associators without additional logic or lookups.
 
+I'm back now, working on some overflow protections that i'll need to come back to after tonight as i'm hgaving trouble
+focusing on that in particular right now.
+

@@ -8,6 +8,14 @@
 #include "../SymbolTable/SymbolTable.h"
 
 
+typedef struct {
+    DynamicBuffers memoryKey;
+    int assocationCount;
+    DynamicBuffers associations;
+    DynamicBuffers workingAssociators;
+    int tracker;
+} Organizer;
+
 inline int lex_ensure_capacity(DynamicBuffers *buf, size_t extra);
 inline int lex_append_bytes(DynamicBuffers *buf, char *byte, size_t x);
 inline int lex_append_string(DynamicBuffers *buf, char *string, size_t x);

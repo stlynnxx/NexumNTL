@@ -6,6 +6,7 @@
 #define NEXUMNTL_SGHELPERS_H
 #include "SourceGenerator.h"
 #include "SourceGenerator.h"
+#include "SourceGenerator.h"
 
 
 inline int input_free(InputForm* form);

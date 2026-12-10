@@ -14,14 +14,6 @@ typedef struct {
     // We may end up coming back in here and creating a second array to handle nexcode passes
 } MemoryFileLoad;
 
-typedef struct {
-    DynamicBuffers memoryKey;
-    int assocationCount;
-    DynamicBuffers associations;
-    DynamicBuffers workingAssociators;
-    int tracker;
-} Organizer;
-
 inline void lexer_run_interface();
 
 

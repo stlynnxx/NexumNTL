@@ -200,7 +200,7 @@ int run(int agency_opt, const char *morpheme, int *encoded_value, int agent_morp
                     if (agent_output_opt == NEX) {
                         outtype = NEX;
                     }
-                    if (agent_morpheme_opt == NEXC) {
+                    if (agent_output_opt == NEXC) {
                         outtype = NEXC;
                     }
                     /* Cleanups for this path:
