@@ -66,6 +66,7 @@ int run(int agency_opt, const char *morpheme, int *encoded_value, int agent_morp
     FILE *in_file;
     FILE *export_file;
     int get_filename_return;
+    int comp_return;
     int matrix_parse_return;
     bool matrix_chk = false;
     char letter;
@@ -203,18 +204,40 @@ int run(int agency_opt, const char *morpheme, int *encoded_value, int agent_morp
                     if (agent_output_opt == NEXC) {
                         outtype = NEXC;
                     }
+                    if (agent_output_opt != NEX && agent_output_opt != NEXC) {
+                        perror("Agent output option error");
+                        exit(EXIT_FAILURE);
+                    }
                     /* Cleanups for this path:
                              * in_file
                              * export_form
                              */
-                    // setting input filename
+                    // Appending input filename to input form
                     get_filename_return = get_filename(form, outtype, INPUT_OPT);
                     // Here file_handler is scanning the given internal directory
                     // for the in_file and importing it
-                    in_file = fopen("Data/Input_Files/Agent_Input", "r");
-                    export_file = fopen("Data/Output_Files/Agent_Output", "w");
+                    if (get_filename_return == 0) {
+                        in_file = fopen(form->input_filename.data, "r");
+                        if (in_file == NULL) {
+                            perror("in_file error");
+                            exit(EXIT_FAILURE);
+                        }
+                    }
+                    // Appending export file to input form
+                    get_filename_return = get_filename(form, outtype, OUTPUT_OPT);
+                    if (get_filename_return == 0) {
+                        export_file = fopen(form->output_filename.data, "w");
+                        if (export_file == NULL) {
+                            perror("export_file error");
+                            exit(EXIT_FAILURE);
+                        }
+                    }
                     // This chains all the way to the cleanup function
-                    comp_from_file_append_bytes(form, pbuffers, in_file,export_file, outtype);
+                    comp_return = comp_from_file_append_bytes(form, pbuffers, in_file,export_file, outtype);
+                    if (comp_return != 0) {
+                        perror("comp_return error");
+                        exit(EXIT_FAILURE);
+                    }
                     fclose(in_file);
                     fclose(export_file);
                     break; // AGENT FILE BREAK

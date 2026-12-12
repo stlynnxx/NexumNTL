@@ -241,11 +241,11 @@ int set_filepath(InputForm *form, int source)
     switch (source) {
         case OUTPUT_OPT:
             in_append_string(form, path, prefix_len + name_len, 8);
-            return 1;
+            return 0;
             break;
         case INPUT_OPT:
             in_append_string(form, path, prefix_len + name_len, 9);
-            return 1;
+            return 0;
             break;
         default:
             return -1;
@@ -276,10 +276,10 @@ static int get_filename(InputForm *form,int output, int opt) {
     // sets output filename in form as finished_filename
     in_append_string(form, finished_filename, sizeof(finished_filename) - 1, opt);
     set_filepath_return = set_filepath(form, opt);
-    if (set_filepath_return > 0) {
-        return 1;
+    if (set_filepath_return == 0) {
+        return 0;
     }
-    if (set_filepath_return < 0) {
+    if (set_filepath_return != 0) {
         return -1;
     }
 

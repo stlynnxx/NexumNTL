@@ -619,7 +619,8 @@ EngramStore *vocab_file_parse(FILE *vocab_file,unsigned int store_number) {
     vocab_form_free(vocab_form);
     return engram_store;
 }
-void line_parse(Export *export,ParserBuffers *pbuffers, InputForm *form, FILE* export_file) {
+
+void line_parse(Export *export, ParserBuffers *pbuffers, InputForm *form, FILE *export_file) {
     int control;
     char *workingChar;
     bool open_brace_check = UNSET;
@@ -704,6 +705,7 @@ void line_parse(Export *export,ParserBuffers *pbuffers, InputForm *form, FILE* e
                 break;
         }
     }
+
 }
 
 void input_form_line_parse(InputForm *form, FILE* export_file) {
@@ -801,11 +803,9 @@ int pbuffer_line_clear(ParserBuffers *pbuffers) {
     return 0;
 }
 
-void append_file_to_buffers(Export* export,FILE* in_file, ParserBuffers *pbuffers, InputForm *form, size_t file_size)
-    {
+int append_file_to_buffers(Export* export,FILE* in_file, ParserBuffers *pbuffers, InputForm *form, size_t file_size) {
     FILE* export_file;
-    for (int i = 0; i <= file_size; i++)
-    {
+    for (int i = 0; i <= file_size; i++) {
         char *workingChar;
         bool name_token_find;
         int found_start;
@@ -844,7 +844,7 @@ void append_file_to_buffers(Export* export,FILE* in_file, ParserBuffers *pbuffer
         // fclose(in_file);
         // free(in_file);
     }
-
+    return 0;
 }
 
 FILE* init_export(InputForm *form) {
@@ -865,16 +865,17 @@ int comp_open_file(InputForm *form,FILE* in_file,FILE* export_file,ParserBuffers
     // sending export and export file to the source generator
     send_to_generator(export_form,export_file);
     in_file_to_nexc_cleanup(in_file,export_form,form);
+    return 0;
 }
 
 int comp_from_file_append_bytes(InputForm *form,ParserBuffers *pbuffers, FILE* in_file, FILE* export_file,int output) {
     //  We are appending the file to pbuffers
     int cofr;
     cofr = comp_open_file(form,in_file,export_file, pbuffers, output);
-    if (cofr == -1) {
-        exit(-1);
+    if (cofr != 0) {
+        return -1;
     }
-    return 1;
+    return 0;
 }
 // append_bytes is for appending raw bytes from the given input
 int comp_append_bytes(Unencoded *unencoded, Input *in) {
