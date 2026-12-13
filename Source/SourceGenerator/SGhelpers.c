@@ -98,6 +98,7 @@ int input_free(InputForm *form) {
     return 0;
 }
 
+//
 int in_ensure_capacity(InputForm *form, size_t extra, int control) {
     size_t needed;
     size_t capacity;
@@ -617,6 +618,7 @@ int unsigned_char_in_append_string(InputForm  *form, unsigned char *encodedStrin
     return (unsigned_char_in_append_bytes(form, encodedString, x, control));
 }
 
+//
 // This is an interface for passing a string to append bytes
 int in_append_string(InputForm *form, char *string, size_t x, int control) {
     return (in_append_bytes(form, string, x, control));

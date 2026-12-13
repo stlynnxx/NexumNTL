@@ -1593,9 +1593,17 @@ us a clear way to determine associators without additional logic or lookups.
 I'm back now, working on some overflow protections that i'll need to come back to after tonight as i'm hgaving trouble
 focusing on that in particular right now.
 
-12/10/2026-
+12/11/2026-
 
 I got  into a car accident yesterday, and i'm still finding it difficult to focus, but, I did get some
 debugging work done today.
 
 Progress is progress.
+
+12/13/2026-
+
+I took yesterday off from everything and played a video game (Workers and Resources: Soviet Republic, if anyone is
+both reading this and curious) all day which was much needed after my stressful week. Today is Sunday and will also
+be a semi lazy day, but I do plan to do some work in here at the very least!
+
+

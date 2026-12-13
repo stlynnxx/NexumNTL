@@ -253,6 +253,7 @@ int set_filepath(InputForm *form, int source)
     }
 }
 
+//
 static int get_filename(InputForm *form,int output, int opt) {
     int set_filepath_return;
     // NAME_MAX - 4 is to allow as much room as possible without stepping on the extension,

@@ -623,7 +623,7 @@ int pbuff_ensure_capacity(ParserBuffers *pbuffer, size_t extra, int control)
     }
 }
 
-
+//
 int pbuff_append_bytes(ParserBuffers *pbuffers, char *byte, size_t x, int control)
 {
     if (pbuff_ensure_capacity(pbuffers, x, control) != 0) {
@@ -671,6 +671,7 @@ int pbuff_append_bytes(ParserBuffers *pbuffers, char *byte, size_t x, int contro
     }
 }
 
+//
 // This is an interface for passing a string to append bytes
 int  pbuff_append_string(ParserBuffers *pbuffers, char *string, size_t x, int control) {
     return (pbuff_append_bytes(pbuffers, string, strlen(string), control));

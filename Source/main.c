@@ -223,14 +223,25 @@ int run(int agency_opt, const char *morpheme, int *encoded_value, int agent_morp
                             exit(EXIT_FAILURE);
                         }
                     }
+                    if (get_filename_return != 0) {
+                        perror("filename error");
+                        fclose(in_file);
+                        exit(EXIT_FAILURE);
+                    }
                     // Appending export file to input form
                     get_filename_return = get_filename(form, outtype, OUTPUT_OPT);
                     if (get_filename_return == 0) {
                         export_file = fopen(form->output_filename.data, "w");
                         if (export_file == NULL) {
                             perror("export_file error");
+                            fclose(in_file);
                             exit(EXIT_FAILURE);
                         }
+                    }
+                    if (get_filename_return != 0) {
+                        perror("filename error");
+                        fclose(in_file);
+                        exit(EXIT_FAILURE);
                     }
                     // This chains all the way to the cleanup function
                     comp_return = comp_from_file_append_bytes(form, pbuffers, in_file,export_file, outtype);
@@ -253,7 +264,8 @@ int run(int agency_opt, const char *morpheme, int *encoded_value, int agent_morp
 
                 // This case handles creating an engram trie from an uploaded .nexc file
                 EngramTrie *engram_trie = engram_trie_init();
-                if (engram_trie == NULL) {
+                if (
+                    engram_trie == NULL) {
                     return -1;
                 }
 

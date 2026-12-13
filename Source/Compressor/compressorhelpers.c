@@ -76,6 +76,7 @@ int comp_ensure_capacity(InputForm *form, size_t extra) {
     return 0;
 }
 
+
 long get_file_size(FILE *in_file) {
     fseek(in_file, 0, SEEK_END);
     long size = ftell(in_file);
@@ -620,9 +621,12 @@ EngramStore *vocab_file_parse(FILE *vocab_file,unsigned int store_number) {
     return engram_store;
 }
 
-void line_parse(Export *export, ParserBuffers *pbuffers, InputForm *form, FILE *export_file) {
-    int control;
-    char *workingChar;
+//
+void line_parse(Export *export, ParserBuffers *pbuffers, InputForm *form, FILE *export_file)
+{
+    int control = 0;
+    char workingChar;
+
     bool open_brace_check = UNSET;
     bool open_brace_check_two = UNSET;
     bool semicolon_check = UNSET;
@@ -636,76 +640,109 @@ void line_parse(Export *export, ParserBuffers *pbuffers, InputForm *form, FILE *
 
     for (int i = 0; i < pbuffers->line.length; i++)
     {
-        *workingChar = pbuffers->line.data[i];
+        workingChar = pbuffers->line.data[i];
 
-        switch (*workingChar) {
+        switch (workingChar)
+        {
             case OPENBRACE:
                 open_brace_check = TRUE;
                 control = 0;
-                if (semicolon_check == TRUE && open_brace_check == TRUE) {
-                    open_brace_check_two = 1;
+
+                if (semicolon_check == TRUE)
+                {
+                    open_brace_check_two = TRUE;
                     control = 1;
                 }
-                in_append_bytes(form, workingChar, sizeof(*workingChar), control);
+
+                in_append_bytes(form, &workingChar, sizeof(workingChar), control);
                 break;
+
             case NAMETOKEN:
-                if (name_token_one_check && name_token_two_check == FALSE && open_brace_check == FALSE) {
+                if (name_token_one_check == FALSE && open_brace_check == FALSE)
+                {
                     name_token_one_check = TRUE;
                     control = 0;
                 }
-                if (name_token_one_check == TRUE && name_token_two_check == FALSE && open_brace_check == TRUE) {
+
+                if (name_token_one_check == TRUE &&
+                    name_token_two_check == FALSE &&
+                    open_brace_check == TRUE)
+                {
                     name_token_two_check = TRUE;
                     control = 0;
                 }
-                if (name_token_one_check == TRUE && name_token_two_check == TRUE && semicolon_check == TRUE) {
+
+                if (name_token_one_check == TRUE &&
+                    name_token_two_check == TRUE &&
+                    semicolon_check == TRUE)
+                {
                     name_token_two_check = FALSE;
                     control = 1;
                 }
-                if (comma_check == TRUE && associator_check == TRUE) {
+
+                if (comma_check == TRUE && associator_check == TRUE)
+                {
                     associator_check = FALSE;
                     control = 1;
                 }
-                in_append_bytes(form, workingChar, sizeof(*workingChar), control);
+
+                in_append_bytes(form, &workingChar, sizeof(workingChar), control);
                 break;
+
             case ASSOCIATOR:
                 associator_check = TRUE;
-                if (associator_check == TRUE) {
-                    association_count++;
-                    control = 2;
-                }
-                in_append_bytes(form, workingChar, sizeof(*workingChar), control);
+                association_count++;
+                control = 2;
+
+                in_append_bytes(form, &workingChar, sizeof(workingChar), control);
                 break;
+
             case SEMICOLON:
                 semicolon_check = TRUE;
-                in_append_bytes(form, workingChar, sizeof(*workingChar), control);
+
+                in_append_bytes(form, &workingChar, sizeof(workingChar), control);
                 break;
+
             case COMMA:
-                if (name_token_one_check && name_token_two_check == TRUE && open_brace_check_two == TRUE) {
+                if (name_token_one_check == TRUE &&
+                    name_token_two_check == TRUE &&
+                    open_brace_check_two == TRUE)
+                {
                     comma_check = TRUE;
                 }
-                in_append_bytes(form, workingChar, sizeof(*workingChar), control);
+
+                in_append_bytes(form, &workingChar, sizeof(workingChar), control);
                 break;
+
             case CLOSEBRACE:
                 close_brace_check = TRUE;
-                in_append_bytes(form, workingChar, sizeof(*workingChar), control);
+
+                in_append_bytes(form, &workingChar, sizeof(workingChar), control);
                 break;
-                // default will handle alphanumerics
+
             default:
-                while (isalnum(workingChar)) {
-                if (semicolon_check) {
-                    association_check = TRUE;
-                    association_count++;
+                if (isalnum((unsigned char)workingChar))
+                {
+                    if (semicolon_check == TRUE)
+                    {
+                        association_check = TRUE;
+                        association_count++;
+                    }
+
+                    in_append_bytes(form, &workingChar, sizeof(workingChar), control);
                 }
-                in_append_string(form,workingChar,sizeof(workingChar),control);
-            }
-                if (!isalnum(workingChar) && association_check == TRUE) {
+
+                if (!isalnum((unsigned char)workingChar) &&
+                    association_check == TRUE)
+                {
                     name_token_two_check = TRUE;
                 }
-                export->assocCount = form->assocCount + association_count;
+
                 break;
         }
     }
 
+    export->assocCount = form->assocCount + association_count;
 }
 
 void input_form_line_parse(InputForm *form, FILE* export_file) {
@@ -796,6 +833,7 @@ void input_form_line_parse(InputForm *form, FILE* export_file) {
     }
 }
 
+//
 int pbuffer_line_clear(ParserBuffers *pbuffers) {
     if (!pbuffers->line.length || !pbuffers->line.data) {return -1;}
     pbuffers->line.length = 0;
@@ -803,63 +841,58 @@ int pbuffer_line_clear(ParserBuffers *pbuffers) {
     return 0;
 }
 
-int append_file_to_buffers(Export* export,FILE* in_file, ParserBuffers *pbuffers, InputForm *form, size_t file_size) {
-    FILE* export_file;
-    for (int i = 0; i <= file_size; i++) {
-        char *workingChar;
-        bool name_token_find;
-        int found_start;
-        int first_char = 0;
-        // Appending a single line from the file to pbuffers->line
-        while ((*workingChar = fgetc(in_file)) != SEMICOLON) {
-            pbuff_append_char(pbuffers, *workingChar, 3);
 
-            /*
-            if (!found_start && *workingChar == OPENBRACE || CLOSEBRACE) {
-                found_start = 1;
-                pbuff_append_string(pbuffers,workingChar,sizeof(workingChar),3);
-                continue;
-            }
-            if (found_start && *workingChar == NAMETOKEN) {
-                name_token_find = true;
 
-            }
-            if (found_start && *workingChar != SEMICOLON && found_start == 1) {
-                first_char = 1;
-                pbuff_append_string(pbuffers,workingChar,sizeof(workingChar),3);
-                continue;
-            }
-            if (found_start && *workingChar == SEMICOLON && first_char == 1) {
-                pbuff_append_string(pbuffers,workingChar,sizeof(workingChar),3);
-                pbuff_append_string(pbuffers, "\0", sizeof("/0"),3);
-                break;
-            }*/
-        }
-        if (*workingChar == SEMICOLON) {
-            pbuff_append_char(pbuffers, *workingChar, 3);
-        }
-        line_parse(export,pbuffers, form, export_file);
-        pbuffer_line_clear(pbuffers);
 
-        // fclose(in_file);
-        // free(in_file);
-    }
-    return 0;
-}
+
+
 
 FILE* init_export(InputForm *form) {
     FILE *export_file = fopen(form->output_filename.data, "w");
 }
 
+//
+int append_file_to_buffers(
+    Export* export,
+    FILE* in_file,
+    FILE* export_file,
+    ParserBuffers *pbuffers,
+    InputForm *form,
+    size_t file_size
+) {
+    int workingChar;
+
+    while ((workingChar = fgetc(in_file)) != EOF) {
+
+        // Append character to parser buffer
+        pbuff_append_char(pbuffers, (char)workingChar, 3);
+
+        // Parse after appending the semicolon
+        if (workingChar == SEMICOLON) {
+            line_parse(export, pbuffers, form, export_file);
+            pbuffer_line_clear(pbuffers);
+        }
+    }
+
+    return 0;
+}
+
+//
 int comp_open_file(InputForm *form,FILE* in_file,FILE* export_file,ParserBuffers *pbuffers, int output) {
-    size_t file_size = get_file_size(in_file);
-    Export *export_form = export_form_init();
+    int rturn;
+
     if (!in_file) {
         perror("comp_open_file error");
         return -1;
     }
+    size_t file_size = get_file_size(in_file);
+    Export *export_form = export_form_init();
+
     // calls line parse and appends file contents to pbuffers
-    append_file_to_buffers(export_form,in_file, pbuffers, form, file_size);
+    rturn = append_file_to_buffers(export_form, in_file, export_file, pbuffers, form, file_size);
+    if (rturn != 0) {
+        return -1;
+    }
     // match, verify, encode, and appending to export_form
     export_form = match(export_form,form,export_file,output,pbuffers);
     // sending export and export file to the source generator
@@ -868,6 +901,7 @@ int comp_open_file(InputForm *form,FILE* in_file,FILE* export_file,ParserBuffers
     return 0;
 }
 
+//
 int comp_from_file_append_bytes(InputForm *form,ParserBuffers *pbuffers, FILE* in_file, FILE* export_file,int output) {
     //  We are appending the file to pbuffers
     int cofr;
