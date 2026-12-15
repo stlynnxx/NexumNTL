@@ -89,10 +89,13 @@ int sg_routing(InputForm *form,FILE* export_file,int output, int in_type, int pa
     fclose(export_file);
     return 0;
 }
+
+//
 void send_to_generator(Export *exp, FILE* export_file) {
     format_from_export(export_file,exp, exp->assocCount, 0);
 
 }
+
 void sgRun(InputForm *form,FILE* export_file,int nexcodeFlag, bool pCheck, int sourceFlag) {
     sg_routing(form, export_file,nexcodeFlag, sourceFlag, pCheck);
 }

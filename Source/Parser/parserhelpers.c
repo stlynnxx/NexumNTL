@@ -194,6 +194,7 @@ int export_form_ensure_capacity(Export *export, size_t extra, int control)
     }
 }
 
+//
 Export* export_form_init()
 {
     Export *ex = malloc(sizeof(Export));
@@ -298,7 +299,7 @@ ParserBuffers* pbuffers_init() {
 }
 
 
-
+//
 // append_bytes is for appending raw bytes from the given input
 int infile_to_nexc_exp_append_bytes(Export *export, unsigned char *byte, size_t x, int control)
 {

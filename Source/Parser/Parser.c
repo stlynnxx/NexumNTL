@@ -225,11 +225,15 @@ int increment(int breakdownIdx, char wC, Organizer *lexerbreakdown, int directio
     return breakdownIdx;
 }
 
-char row_translate(int row) {
-    char export;
-    static char alphabet[30] = {'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'};
-    export = alphabet[row];
-    return export;
+//
+char row_translate(int row)
+{
+    static const char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    if (row < 0 || row >= 26)
+    {
+        return '\0';
+    }
+    return alphabet[row];
 }
 
 void engram_nexc_encode(MemoryKeyStore *memory_key_store, int struct_flag) {
@@ -572,167 +576,126 @@ bool terminal_to_nexc_match(InputForm *form, FILE* export_file,int struct_flag, 
     return return_bool;
 }
 
+//
 Export* encode(Export *export, InputForm *form, int foundI, int row, int flag)
 {
     int exp_return;
-    unsigned char trans_row;
-    unsigned char *encoded_morpheme[2];
-    unsigned char z = foundI + '0';
-    FILE *export_file;
-    // We may need a customized init_export here
-    export_file = init_export(form);
-    trans_row = row_translate(row);
-    *encoded_morpheme[0] = trans_row;
-    *encoded_morpheme[1] = z;
-    exp_return = infile_to_nexc_exp_append_string(export,*encoded_morpheme, sizeof(encoded_morpheme), flag);
-    // Write export to file with source generator
-    if (exp_return == -1) {
-        perror("Encode failure");
-        exit(EXIT_FAILURE);
-    }
-    return export;
-}
+    unsigned char encoded_morpheme[2];
 
-Export* verify(Export *export, InputForm *form, FILE* export_file,ParserBuffers *pbuffers, int rowSiZe, int row, int flag)
-{
-    int foundI;
-    for (int i = 0; i <= rowSiZe; i++)
+    char trans_row = row_translate(row);
+
+    if (trans_row == '\0' || foundI < 0 || foundI > 9)
     {
-        if (valuesMatrix[row][i] == NULL) perror("values matrix null"); exit(EXIT_FAILURE);
-        if (strncmp(pbuffers->Buffers.data, valuesMatrix[row][i], strlen(pbuffers->Buffers.data)) == 0)
-        {
-            // match is found here
-            foundI = i;
-            export = encode(export,form, foundI, row, flag);
-        }
-        else {
-            foundI = i;
-            usrmor_add_p(form,export,export_file,pbuffers,pbuffers->Buffers.data,foundI,flag);
-        }
+        return NULL;
     }
+
+    encoded_morpheme[0] = (unsigned char)trans_row;
+    encoded_morpheme[1] = (unsigned char)(foundI + '0');
+
+    exp_return = infile_to_nexc_exp_append_bytes(export,encoded_morpheme,sizeof(encoded_morpheme),3);
+
+    if (exp_return != 0)
+    {
+        return NULL;
+    }
+
     return export;
 }
 
-Export* match(Export *export, InputForm *form, FILE* export_file,int flag, ParserBuffers *pbuffers)
+//
+Export* verify(Export *export,InputForm *form,FILE *export_file,ParserBuffers *pbuffers,size_t rowSize,int row,int flag)
+{
+    int foundI = -1;
+
+    if (pbuffers == NULL ||
+        pbuffers->Buffers.data == NULL ||
+        pbuffers->Buffers.length == 0)
+    {
+        return NULL;
+    }
+
+    for (size_t i = 0; i < rowSize; i++)
+    {
+        if (valuesMatrix[row][i] == NULL)
+        {
+            fprintf(stderr, "Values matrix contains NULL at row %d, index %zu\n", row, i);
+            return NULL;
+        }
+
+        if (strncmp(pbuffers->Buffers.data,valuesMatrix[row][i], pbuffers->Buffers.length) == 0)
+        {
+            foundI = (int)i;
+            break;
+        }
+    }
+
+    if (foundI >= 0) {
+        export = encode(export, form, foundI, row, flag);
+        if (export == NULL)
+        {
+            return NULL;
+        }
+    }
+
+    else {
+        usrmor_add_p(form,export, export_file,pbuffers,pbuffers->Buffers.data,foundI,flag);
+    }
+
+    return export;
+}
+
+//
+Export* match(Export *export,InputForm *form,FILE *export_file,int flag,ParserBuffers *pbuffers)
 {
     size_t rowSize;
-    const char select = pbuffers->Buffers.data[0];
-    char workSelect = toupper(select);
-    if (isalnum(select))
+    int row;
+
+    if (pbuffers == NULL ||
+        pbuffers->Buffers.data == NULL ||
+        pbuffers->Buffers.length == 0)
     {
-        switch (workSelect)
-        {
-            case 'A':
-                rowSize = sizeof(valuesMatrix[A])/sizeof(valuesMatrix[A][0]);
-                export = verify(export, form, export_file,pbuffers, rowSize, A,  flag);
-                break;
-            case 'B':
-                rowSize = sizeof(valuesMatrix[B])/sizeof(valuesMatrix[B][0]);
-                export = verify(export, form,pbuffers, rowSize, B, flag);
-                break;
-            case 'C':
-                rowSize = sizeof(valuesMatrix[C])/sizeof(valuesMatrix[C][0]);
-                export = verify(export, form,pbuffers, rowSize, C, flag);
-                break;
-            case 'D':
-                rowSize = sizeof(valuesMatrix[D])/sizeof(valuesMatrix[D][0]);
-                export = verify(export, form,pbuffers, rowSize, D, flag);
-                break;
-            case 'E':
-                rowSize = sizeof(valuesMatrix[E])/sizeof(valuesMatrix[E][0]);
-                export = verify(export, form,pbuffers, rowSize, E,  flag);
-                break;
-            case 'F':
-                rowSize = sizeof(valuesMatrix[F])/sizeof(valuesMatrix[F][0]);
-                export = verify(export, form,pbuffers, rowSize, F,  flag);
-                break;
-            case 'G':
-                rowSize = sizeof(valuesMatrix[G])/sizeof(valuesMatrix[G][0]);
-                export = verify(export, form,pbuffers, rowSize, G,  flag);
-                break;
-            case 'H':
-                rowSize = sizeof(valuesMatrix[H])/sizeof(valuesMatrix[H][0]);
-                export = verify(export, form,pbuffers, rowSize, H,  flag);
-                break;
-            case 'I':
-                rowSize = sizeof(valuesMatrix[I])/sizeof(valuesMatrix[I][0]);
-                export = verify(export, form,pbuffers, rowSize, I,  flag);
-                break;
-            case 'J':
-                rowSize = sizeof(valuesMatrix[J])/sizeof(valuesMatrix[J][0]);
-                export = verify(export, form,pbuffers, rowSize, J,  flag);
-                break;
-            case 'K':
-                rowSize = sizeof(valuesMatrix[K])/sizeof(valuesMatrix[K][0]);
-                export = verify(export, form,pbuffers, rowSize, K,  flag);
-                break;
-            case 'L':
-                rowSize = sizeof(valuesMatrix[L])/sizeof(valuesMatrix[L][0]);
-                export = verify(export, form,pbuffers, rowSize, L,  flag);
-                break;
-            case 'M':
-                rowSize = sizeof(valuesMatrix[M])/sizeof(valuesMatrix[M][0]);
-                export = verify(export, form,pbuffers, rowSize, M,  flag);
-                break;
-            case 'N':
-                rowSize = sizeof(valuesMatrix[N])/sizeof(valuesMatrix[N][0]);
-                export = verify(export, form,pbuffers, rowSize, N,  flag);
-                break;
-            case 'O':
-                rowSize = sizeof(valuesMatrix[O])/sizeof(valuesMatrix[O][0]);
-                export = verify(export, form,pbuffers, rowSize, O,  flag);
-                break;
-            case 'P':
-                rowSize = sizeof(valuesMatrix[P])/sizeof(valuesMatrix[P][0]);
-                export = verify(export, form,pbuffers, rowSize, P,  flag);
-                break;
-            case 'Q':
-                rowSize = sizeof(valuesMatrix[Q])/sizeof(valuesMatrix[Q][0]);
-                export = verify(export, form,pbuffers, rowSize, Q,  flag);
-                break;
-            case 'R':
-                rowSize = sizeof(valuesMatrix[R])/sizeof(valuesMatrix[R][0]);
-                export = verify(export, form,pbuffers, rowSize, R,  flag);
-                break;
-            case 'S':
-                rowSize = sizeof(valuesMatrix[S])/sizeof(valuesMatrix[S][0]);
-                export = verify(export, form,pbuffers, rowSize, S,  flag);
-                break;
-            case 'T':
-                rowSize = sizeof(valuesMatrix[T])/sizeof(valuesMatrix[T][0]);
-                export = verify(export, form,pbuffers, rowSize, T,  flag);
-                break;
-            case 'U':
-                rowSize = sizeof(valuesMatrix[U])/sizeof(valuesMatrix[U][0]);
-                export = verify(export, form,pbuffers, rowSize, U,  flag);
-                break;
-            case 'V':
-                rowSize = sizeof(valuesMatrix[V])/sizeof(valuesMatrix[V][0]);
-                export = verify(export, form,pbuffers, rowSize, V,  flag);
-                break;
-            case 'W':
-                rowSize = sizeof(valuesMatrix[W])/sizeof(valuesMatrix[W][0]);
-                export = verify(export, form,pbuffers, rowSize, W,  flag);
-                break;
-            case 'X':
-                rowSize = sizeof(valuesMatrix[X])/sizeof(valuesMatrix)[X][0];
-                export = verify(export, form,pbuffers, rowSize, X,  flag);
-                break;
-            case 'Y':
-                rowSize = sizeof(valuesMatrix[Y])/sizeof(valuesMatrix[Y][0]);
-                export = verify(export, form,pbuffers, rowSize, Y,  flag);
-                break;
-            case 'Z':
-                rowSize = sizeof(valuesMatrix[Z])/sizeof(valuesMatrix[Z][0]);
-                export = verify(export,  form,pbuffers, rowSize, Z,  flag);
-                break;
-            default:
-                perror("Unknown flag");
-                exit(EXIT_FAILURE);
-                break;
-        }
-        return export;
+        return NULL;
     }
+
+    char workSelect = (char)toupper(
+        (unsigned char)pbuffers->Buffers.data[0]
+    );
+
+    switch (workSelect)
+    {
+        case 'A': row = A; rowSize = sizeof(valuesMatrix[A]) / sizeof(valuesMatrix[A][0]); break;
+        case 'B': row = B; rowSize = sizeof(valuesMatrix[B]) / sizeof(valuesMatrix[B][0]); break;
+        case 'C': row = C; rowSize = sizeof(valuesMatrix[C]) / sizeof(valuesMatrix[C][0]); break;
+        case 'D': row = D; rowSize = sizeof(valuesMatrix[D]) / sizeof(valuesMatrix[D][0]); break;
+        case 'E': row = E; rowSize = sizeof(valuesMatrix[E]) / sizeof(valuesMatrix[E][0]); break;
+        case 'F': row = F; rowSize = sizeof(valuesMatrix[F]) / sizeof(valuesMatrix[F][0]); break;
+        case 'G': row = G; rowSize = sizeof(valuesMatrix[G]) / sizeof(valuesMatrix[G][0]); break;
+        case 'H': row = H; rowSize = sizeof(valuesMatrix[H]) / sizeof(valuesMatrix[H][0]); break;
+        case 'I': row = I; rowSize = sizeof(valuesMatrix[I]) / sizeof(valuesMatrix[I][0]); break;
+        case 'J': row = J; rowSize = sizeof(valuesMatrix[J]) / sizeof(valuesMatrix[J][0]); break;
+        case 'K': row = K; rowSize = sizeof(valuesMatrix[K]) / sizeof(valuesMatrix[K][0]); break;
+        case 'L': row = L; rowSize = sizeof(valuesMatrix[L]) / sizeof(valuesMatrix[L][0]); break;
+        case 'M': row = M; rowSize = sizeof(valuesMatrix[M]) / sizeof(valuesMatrix[M][0]); break;
+        case 'N': row = N; rowSize = sizeof(valuesMatrix[N]) / sizeof(valuesMatrix[N][0]); break;
+        case 'O': row = O; rowSize = sizeof(valuesMatrix[O]) / sizeof(valuesMatrix[O][0]); break;
+        case 'P': row = P; rowSize = sizeof(valuesMatrix[P]) / sizeof(valuesMatrix[P][0]); break;
+        case 'Q': row = Q; rowSize = sizeof(valuesMatrix[Q]) / sizeof(valuesMatrix[Q][0]); break;
+        case 'R': row = R; rowSize = sizeof(valuesMatrix[R]) / sizeof(valuesMatrix[R][0]); break;
+        case 'S': row = S; rowSize = sizeof(valuesMatrix[S]) / sizeof(valuesMatrix[S][0]); break;
+        case 'T': row = T; rowSize = sizeof(valuesMatrix[T]) / sizeof(valuesMatrix[T][0]); break;
+        case 'U': row = U; rowSize = sizeof(valuesMatrix[U]) / sizeof(valuesMatrix[U][0]); break;
+        case 'V': row = V; rowSize = sizeof(valuesMatrix[V]) / sizeof(valuesMatrix[V][0]); break;
+        case 'W': row = W; rowSize = sizeof(valuesMatrix[W]) / sizeof(valuesMatrix[W][0]); break;
+        case 'X': row = X; rowSize = sizeof(valuesMatrix[X]) / sizeof(valuesMatrix[X][0]); break;
+        case 'Y': row = Y; rowSize = sizeof(valuesMatrix[Y]) / sizeof(valuesMatrix[Y][0]); break;
+        case 'Z': row = Z; rowSize = sizeof(valuesMatrix[Z]) / sizeof(valuesMatrix[Z][0]); break;
+
+        default:
+            fprintf(stderr, "Unknown matrix selection: %c\n", workSelect);
+            return NULL;
+    }
+
+    return verify(export, form, export_file, pbuffers, rowSize, row, flag);
 }
 
 int newCheck(Export *exp, int breakdownIdx, int scratchOneIdx, int writeFlag, Builder *builderr, Organizer *lexerbreakdown, ParserBuffers *pbuffers, int incrementFlag) {

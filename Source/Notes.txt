@@ -1606,4 +1606,11 @@ I took yesterday off from everything and played a video game (Workers and Resour
 both reading this and curious) all day which was much needed after my stressful week. Today is Sunday and will also
 be a semi lazy day, but I do plan to do some work in here at the very least!
 
+12/15/2026-
+
+I'm back after a few days, I meant to be in here yesterday but had a firewood emergency that consumed most of my day.
+
+But i've gotten several functions revised today on the agent file path incluiding more universal functions like match,
+encode and verify, which is super helpful. That's where I should pick back up at!
+
 

@@ -76,7 +76,7 @@ int comp_ensure_capacity(InputForm *form, size_t extra) {
     return 0;
 }
 
-
+//
 long get_file_size(FILE *in_file) {
     fseek(in_file, 0, SEEK_END);
     long size = ftell(in_file);
@@ -852,28 +852,17 @@ FILE* init_export(InputForm *form) {
 }
 
 //
-int append_file_to_buffers(
-    Export* export,
-    FILE* in_file,
-    FILE* export_file,
-    ParserBuffers *pbuffers,
-    InputForm *form,
-    size_t file_size
-) {
+int append_file_to_buffers(Export* export,FILE* in_file,FILE* export_file,ParserBuffers *pbuffers,InputForm *form,size_t file_size) {
     int workingChar;
-
     while ((workingChar = fgetc(in_file)) != EOF) {
-
         // Append character to parser buffer
         pbuff_append_char(pbuffers, (char)workingChar, 3);
-
         // Parse after appending the semicolon
         if (workingChar == SEMICOLON) {
             line_parse(export, pbuffers, form, export_file);
             pbuffer_line_clear(pbuffers);
         }
     }
-
     return 0;
 }
 

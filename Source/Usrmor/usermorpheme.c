@@ -224,12 +224,19 @@ bool terminal_to_nexc_usrmor_add_p(InputForm *form, Export *export_form, FILE* e
     usrmor_match(form, export_form, export_file,unencoded, firstLetter, foundI, add_p_check);
     return add_p_check;
 }
-void usrmor_add_p(InputForm *form,Export *export,FILE* export_file,ParserBuffers *pbuffers,char *byte, int foundI, int flag) {
+
+void usrmor_add_p(InputForm *form,Export *export,FILE *export_file,ParserBuffers *pbuffers,char *byte,int foundI,int flag)
+{
     bool pCheck = true;
     Unencoded *unencoded = unencoded_init();
-    usr_append_string(unencoded, byte, foundI, sizeof(byte));
+    if (unencoded == NULL || byte == NULL)
+    {
+        return;
+    }
+    usr_append_string(unencoded, byte, strlen(byte), 0);
     char firstLetter = unencoded->morpheme.data[0];
-    usrmor_match(form,export,export_file, pbuffers,unencoded, firstLetter, pCheck, flag);
+
+    usrmor_match(form,export,export_file,pbuffers,unencoded,firstLetter, pCheck, flag);
 }
 
 void usrmor_add(char *byte, int foundI) {
