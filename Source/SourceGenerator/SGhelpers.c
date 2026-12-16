@@ -6,77 +6,53 @@
 #include "../SymbolTable/SymbolTable.h"
 #include "SourceGenerator.h"
 
-InputForm* input_init() {
-    InputForm* form = malloc(sizeof(InputForm));
-    form->associators.length = 0;
-    form->associators.capacity = 0;
+//
+static int ph_dynamic_buffer_init(DynamicBuffers *buffer, size_t capacity)
+{
+    buffer->data = malloc(capacity);
 
-    form->associations.length = 0;
-    form->associations.capacity = 0;
+    if (buffer->data == NULL)
+        return -1;
 
-    form->memoryKey.length = 0;
-    form->memoryKey.capacity = 0;
+    buffer->length = 0;
+    buffer->capacity = capacity;
 
-    form->memoryKeyBuffer.length = 0;
-    form->memoryKeyBuffer.capacity = 0;
+    return 0;
+}
 
-    form->encoded_memoryKey.length = 0;
-    form->encoded_memoryKey.capacity = 0;
+InputForm* input_init(void)
+{
+    InputForm *form = calloc(1, sizeof(InputForm));
 
-    form->associationBuffer.length = 0;
-    form->associationBuffer.capacity = 0;
+    if (form == NULL)
+        return NULL;
 
-    form->encoded_associations.length = 0;
-    form->encoded_associations.capacity = 0;
-
-    form->associatorBuffer.length = 0;
-    form->associatorBuffer.capacity = 0;
-
-    form->encoded_associators.length = 0;
-    form->encoded_associators.capacity = 0;
-
-    form->output_filename.length = 0;
-    form->output_filename.capacity = 0;
-
-    form->input_filename.length = 0;
-    form->input_filename.capacity = 0;
-
-    form->output_filepath.length = 0;
-    form->output_filepath.capacity = 0;
-
-    form->input_filepath.length = 0;
-    form->input_filepath.capacity = 0;
-
-    form->terminal_input.length = 0;
-    form->terminal_input.capacity = 0;
-
-    form->wC.length = 0;
-    form->wC.capacity = 0;
-
-    form->associators.data = malloc(32);
-    form->associations.data = malloc(32);
-    form->memoryKey.data = malloc(32);
-    form->memoryKeyBuffer.data = malloc(32);
-    form->associationBuffer.data = malloc(32);
-    form->associatorBuffer.data = malloc(32);
-    form->output_filename.data = malloc(16);
-    form->input_filename.data = malloc(16);
-    form->input_filepath.data = malloc(16);
-    form->output_filepath.data = malloc(16);
-    form->terminal_input.data = malloc(16);
-    form->encoded_memoryKey.data = malloc(16);
-    form->encoded_associations.data = malloc(16);
-    form->encoded_associators.data = malloc(16);
-    form->wC.data = malloc(16);
-
-    if (!form->associations.data || !form->associators.data || !form->memoryKey.data || !form->memoryKeyBuffer.data || !form->associationBuffer.data || !form->encoded_associations.data || !form->encoded_associators.data || !form->encoded_memoryKey.data ||
-        !form->wC.data) {
-        perror("input_init failure");
-        exit(-1);
+    if (
+        ph_dynamic_buffer_init(&form->associators, 32) ||
+        ph_dynamic_buffer_init(&form->associations, 32) ||
+        ph_dynamic_buffer_init(&form->memoryKey, 32) ||
+        ph_dynamic_buffer_init(&form->memoryKeyBuffer, 32) ||
+        ph_dynamic_buffer_init(&form->associationBuffer, 32) ||
+        ph_dynamic_buffer_init(&form->associatorBuffer, 32) ||
+        ph_dynamic_buffer_init(&form->output_filename, 16) ||
+        ph_dynamic_buffer_init(&form->input_filename, 16) ||
+        ph_dynamic_buffer_init(&form->input_filepath, 16) ||
+        ph_dynamic_buffer_init(&form->output_filepath, 16) ||
+        ph_dynamic_buffer_init(&form->terminal_input, 16) ||
+        ph_dynamic_buffer_init(&form->encoded_memoryKey, 16) ||
+        ph_dynamic_buffer_init(&form->encoded_associations, 16) ||
+        ph_dynamic_buffer_init(&form->encoded_associators, 16) ||
+        ph_dynamic_buffer_init(&form->wC, 16)
+    )
+    {
+        input_free(form);
+        return NULL;
     }
+
     return form;
 }
 
+//
 int input_free(InputForm *form) {
     free(form->associators.data);
     free(form->associations.data);

@@ -6,22 +6,20 @@
 #include "Parser.h"
 #include "../SourceGenerator/SourceGenerator.h"
 
-int export_form_free(Export *export) {
-    if (export) {
-        free(export->memKey.data);
-        free(export->association.data);
-        free(export->associators.data);
-        free(export->encodedMorpheme.data);
-        free(export->memoryKeyScratch.data);
-        free(export->associationScratch.data);
-        free(export->associatorScratch.data);
-        free(export);
-        export = NULL;
-        return 0;
-    }
-    else {
+int export_form_free(Export *export)
+{
+    if (export == NULL) {
         return -1;
     }
+    free(export->memKey.data);
+    free(export->association.data);
+    free(export->associators.data);
+    free(export->encodedMorpheme.data);
+    free(export->memoryKeyScratch.data);
+    free(export->associationScratch.data);
+    free(export->associatorScratch.data);
+    free(export);
+    return 0;
 }
 
 int builder_free(Builder *builder) {
@@ -195,47 +193,44 @@ int export_form_ensure_capacity(Export *export, size_t extra, int control)
 }
 
 //
-Export* export_form_init()
+static int ph_dynamic_buffer_init(DynamicBuffers *buffer, size_t capacity)
 {
-    Export *ex = malloc(sizeof(Export));
+    buffer->data = malloc(capacity);
 
-    ex->association.length = 0;
-    ex->association.capacity = 0;
+    if (buffer->data == NULL)
+        return -1;
 
-    ex->memKey.length = 0;
-    ex->memKey.capacity = 0;
+    buffer->length = 0;
+    buffer->capacity = capacity;
 
-    ex->encodedMorpheme.length = 0;
-    ex->encodedMorpheme.capacity = 0;
-
-    ex->associators.length = 0;
-    ex->associators.capacity = 0;
-
-    ex->associatorScratch.length = 0;
-    ex->associatorScratch.capacity = 0;
-
-    ex->memoryKeyScratch.length = 0;
-    ex->memoryKeyScratch.capacity = 0;
-
-    ex->associationScratch.length = 0;
-    ex->associationScratch.capacity = 0;
-
-
-    ex->encodedMorpheme.data = malloc(32);
-    ex->memKey.data = malloc(32);
-    ex->association.data = malloc(32);
-    ex->associators.data = malloc(32);
-    ex->memoryKeyScratch.data = malloc(32);
-    ex->associationScratch.data = malloc(32);
-    ex->associatorScratch.data = malloc(32);
-
-    if (!ex->memKey.data || !ex->association.data || !ex->associators.data || !ex->associatorScratch.data || !ex->memoryKeyScratch.data || !ex->associationScratch.data) {
-        perror("exp_init malloc failed");
-        exit(EXIT_FAILURE);
-    }
-    return ex;
+    return 0;
 }
 
+
+//
+Export* export_form_init(void)
+{
+    Export *ex = calloc(1, sizeof(Export));
+
+    if (ex == NULL)
+        return NULL;
+
+    if (
+        ph_dynamic_buffer_init(&ex->association, 32) ||
+        ph_dynamic_buffer_init(&ex->memKey, 32) ||
+        ph_dynamic_buffer_init(&ex->encodedMorpheme, 32) ||
+        ph_dynamic_buffer_init(&ex->associators, 32) ||
+        ph_dynamic_buffer_init(&ex->associatorScratch, 32) ||
+        ph_dynamic_buffer_init(&ex->memoryKeyScratch, 32) ||
+        ph_dynamic_buffer_init(&ex->associationScratch, 32)
+    )
+    {
+        export_form_free(ex);
+        return NULL;
+    }
+
+    return ex;
+}
 Builder* build_init() {
     Builder *builderr = malloc(sizeof(Builder));
     builderr->associatorScratch.length = 0;

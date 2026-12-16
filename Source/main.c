@@ -36,20 +36,21 @@ static InputForm* new_input_form() {
     return input_form;
 }
 
-void terminal_to_nexfile(InputForm *form, FILE* export_file,int intype) {
-    // OutType replaces nex_code_flag
-    switch (outType) {
+//
+void terminal_to_nexfile(InputForm *form, FILE *export_file, int intype)
+{
+    switch (intype) {
         case NEX:
-            sgRun(form, export_file,outType, false, intype);
-            break;
         case NEXC:
-            sgRun(form, export_file,outType, false, intype);
+            sgRun(form, export_file, intype, false, intype);
             break;
+
         default:
-            perror("Invalid output type");
+            fprintf(stderr, "Invalid output type\n");
             break;
     }
 }
+
 FILE* load_vocab_file(char vocab_path) {
     FILE* vocab_fp = fopen(&vocab_path, "w");
     return vocab_fp;

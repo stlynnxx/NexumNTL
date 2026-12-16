@@ -20,20 +20,21 @@ typedef enum {
     Engram_associationID = 5
 } EngramAppendFlag;
 
-inline Engram* engram_helpers(EngramStore *store);
-inline void engram_append(const char *string, Engram *engram, int engram_append_flag);
-inline Engram *engram_create(EngramStore *store);
-inline Engram *engram_get(EngramStore *store, EngramID id);
-inline void engram_store_free(EngramStore *store);
-inline EngramStore *engram_store_init(unsigned int store_number);
-inline EngramTrie *engram_trie_init(void);
-inline int engram_trie_add_store(EngramTrie *trie, EngramStore *store);
-inline int trie_traverse(EngramTrie *trie, const char *store_id);
-inline int scan_directory(const char *dir_path, const char *extension, FileList *list);
-inline void free_file_list(FileList *list);
-static int get_filename(InputForm *form,int output, int opt);
-static int read_choice(const char *prompt, int lo, int hi);
-inline int set_filepath(InputForm *form, int source);
-inline FILE* file_handler(InputForm *form, int control);
-inline void in_file_to_nexc_cleanup(FILE* in_file, Export *export_form, InputForm *form);
+Engram* engram_helpers(EngramStore *store);
+void engram_append(const char *string, Engram *engram, int engram_append_flag);
+Engram *engram_create(EngramStore *store);
+Engram *engram_get(EngramStore *store, EngramID id);
+void engram_store_free(EngramStore *store);
+EngramStore *engram_store_init(unsigned int store_number);
+EngramTrie *engram_trie_init(void);
+int engram_trie_add_store(EngramTrie *trie, EngramStore *store);
+int trie_traverse(EngramTrie *trie, const char *store_id);
+int scan_directory(const char *dir_path, const char *extension, FileList *list);
+void free_file_list(FileList *list);
+int get_filename(InputForm *form,int output, int opt);
+int read_choice(const char *prompt, int lo, int hi);
+int set_filepath(InputForm *form, int source);
+FILE* file_handler(InputForm *form, int control);
+int in_file_to_nexc_cleanup(FILE *in_file,Export *export_form,InputForm *form);
+int read_choice(const char *prompt, int lo, int hi);
 #endif //NEXUMNTL_MAINHELPERS_H

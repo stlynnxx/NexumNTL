@@ -12,177 +12,247 @@
 #include "Parser/parserhelpers.h"
 #include "SourceGenerator/SourceGenerator.h"
 // I should formalize this control variable at some point
-FILE* file_handler(InputForm *form, int control) {
+FILE* file_handler(InputForm *form, int control)
+{
     switch (control) {
-        case 0: {  // INPUT - Scan and open first matching .nexc file
+
+        case 0: {
+            // INPUT - Scan and open first matching .nexc file
             FileList files = {NULL, 0};
-            DIR *dir = NULL;
-            int found_any = 0;
-            // Scan directory for .nexc files
-            int scan_result = scan_directory("./Data/Export", ".nexc", &files);
+
+            int scan_result = scan_directory(
+                "./Data/Export", ".nexc", &files
+            );
 
             if (scan_result == -1) {
-                fprintf(stderr, "[create_file] Failed to scan input directory\n");
+                fprintf(stderr,
+                        "[file_handler] Failed to scan input directory\n");
                 return NULL;
             }
+
             if (scan_result == 0) {
-                fprintf(stderr, "[create_file] No .nexc files found in ./Data/Export\n");
+                fprintf(stderr,
+                        "[file_handler] No .nexc files found in ./Data/Export\n");
                 return NULL;
             }
-            found_any = 1;
-            // Try opening each candidate until one succeeds
+
             FILE *in_file = NULL;
             char filepath[PATH_MAX];
+
             for (int i = 0; i < files.count && in_file == NULL; i++) {
-                snprintf(filepath, sizeof(filepath), "./Data/Export/%s",
-                        files.entries[i]);
+
+                int path_length = snprintf(
+                    filepath, sizeof(filepath),
+                    "./Data/Export/%s", files.entries[i]
+                );
+
+                if (path_length < 0 ||
+                    (size_t)path_length >= sizeof(filepath)) {
+                    fprintf(stderr, "[file_handler] Filepath too long\n");
+                    continue;
+                }
+
                 in_file = fopen(filepath, "r");
+
                 if (in_file == NULL) {
-                    fprintf(stderr, "[create_file] Failed to open: %s\n", filepath);
-                    // Continue to next candidate
+                    fprintf(stderr, "[file_handler] Failed to open: %s\n",
+                            filepath);
                 } else {
-                    fprintf(stdout, "[create_file] Opened: %s\n", filepath);
+                    fprintf(stdout, "[file_handler] Opened: %s\n",
+                            filepath);
                 }
             }
 
-            // Cleanup file list (but NOT the FILE*)
             free_file_list(&files);
+
             if (in_file == NULL) {
-                fprintf(stderr, "[create_file] All candidate files failed to open\n");
+                fprintf(stderr,
+                        "[file_handler] All candidate files failed to open\n");
                 return NULL;
             }
-            // Caller owns the returned FILE* - caller must fclose() it
+
             return in_file;
         }
 
-        case 1:
+        case 1: {
+            // OUTPUT - Create/open output file
+            if (form == NULL || form->output_filename.data == NULL ||
+                form->output_filename.length == 0) {
+                fprintf(stderr,
+                        "[file_handler] Invalid output filename\n");
+                return NULL;
+            }
+
             FILE *out_file = fopen(form->output_filename.data, "w+");
+
+            if (out_file == NULL) {
+                perror("[file_handler] Failed to open output file");
+            }
+
             return out_file;
-            break;
-        case 2:
-            // INPUT - Scan and open first matching .nex file in /Matrix
+        }
+
+        case 2: {
+            // INPUT - Scan and open first matching .nex file in Matrix
             FileList files = {NULL, 0};
-            DIR *dir = NULL;
-            int found_any = 0;
-            // Scan directory for .nexc files
-            int scan_result = scan_directory("./Data/Matrix", ".nex", &files);
+
+            int scan_result = scan_directory(
+                "./Data/Matrix", ".nex", &files
+            );
 
             if (scan_result == -1) {
-                fprintf(stderr, "[create_file] Failed to scan input directory\n");
+                fprintf(stderr,
+                        "[file_handler] Failed to scan matrix directory\n");
                 return NULL;
             }
+
             if (scan_result == 0) {
-                fprintf(stderr, "[create_file] No .nexc files found in ./Data/Export\n");
+                fprintf(stderr,
+                        "[file_handler] No .nex files found in ./Data/Matrix\n");
                 return NULL;
             }
-            found_any = 1;
-            // Try opening each candidate until one succeeds
+
             FILE *in_file = NULL;
             char filepath[PATH_MAX];
+
             for (int i = 0; i < files.count && in_file == NULL; i++) {
-                snprintf(filepath, sizeof(filepath), "./Data/Export/%s",
-                        files.entries[i]);
+
+                int path_length = snprintf(
+                    filepath, sizeof(filepath),
+                    "./Data/Matrix/%s", files.entries[i]
+                );
+
+                if (path_length < 0 ||
+                    (size_t)path_length >= sizeof(filepath)) {
+                    fprintf(stderr, "[file_handler] Filepath too long\n");
+                    continue;
+                }
+
                 in_file = fopen(filepath, "r");
+
                 if (in_file == NULL) {
-                    fprintf(stderr, "[create_file] Failed to open: %s\n", filepath);
-                    // Continue to next candidate
+                    fprintf(stderr, "[file_handler] Failed to open: %s\n",
+                            filepath);
                 } else {
-                    fprintf(stdout, "[create_file] Opened: %s\n", filepath);
+                    fprintf(stdout, "[file_handler] Opened: %s\n",
+                            filepath);
                 }
             }
 
-            // Cleanup file list (but NOT the FILE*)
             free_file_list(&files);
+
             if (in_file == NULL) {
-                fprintf(stderr, "[create_file] All candidate files failed to open\n");
+                fprintf(stderr,
+                        "[file_handler] All candidate files failed to open\n");
                 return NULL;
             }
-            // Caller owns the returned FILE* - caller must fclose() it
+
             return in_file;
+        }
+
         default:
+            fprintf(stderr, "[file_handler] Invalid control: %d\n", control);
             return NULL;
     }
 }
 
+
 int scan_directory(const char *dir_path, const char *extension, FileList *list)
 {
-    // Input validation
     if (dir_path == NULL || extension == NULL || list == NULL) {
         fprintf(stderr, "scan_directory: null argument\n");
         return -1;
     }
 
-    // Prevents leaks if opendir() fails
     list->entries = NULL;
     list->count = 0;
-    int capacity = 0;
 
-    // OPEN DIRECTORY
+    size_t capacity = 0;
+
     DIR *dir = opendir(dir_path);
+
     if (dir == NULL) {
-        perror(dir_path);  // Shows the actual path that failed
+        perror(dir_path);
         return -1;
     }
 
-    // SCAN LOOP
     struct dirent *entry;
+
     while ((entry = readdir(dir)) != NULL) {
+
         // Skip . and ..
         if (entry->d_name[0] == '.') {
-            if (entry->d_name[1] == '\0' || entry->d_name[1] == '.')
+            if (entry->d_name[1] == '\0' ||
+                (entry->d_name[1] == '.' &&
+                 entry->d_name[2] == '\0')) {
                 continue;
+            }
         }
 
         // Extension filter
         size_t len = strlen(entry->d_name);
         size_t ext_len = strlen(extension);
 
-        if (ext_len > 0 && len <= ext_len)
+        if (ext_len == 0 || len <= ext_len)
             continue;
 
         if (strcmp(entry->d_name + len - ext_len, extension) != 0)
             continue;
 
-        // GROW ARRAY SAFELY
+        // Grow array
         if (list->count >= capacity) {
-            int new_cap = (capacity == 0) ? 8 : capacity * 2;
 
-            char **tmp = realloc(list->entries,
-                                new_cap * sizeof(char *));
-            if (tmp == NULL) {
-                // CLEANUP ON FAILURE
-                for (int i = 0; i < list->count; i++) {
-                    free(list->entries[i]);
-                }
-                free(list->entries);
-                closedir(dir);
-                return -1;
+            size_t new_cap = (capacity == 0) ? 8 : capacity * 2;
+
+            if (new_cap < capacity ||
+                new_cap > SIZE_MAX / sizeof(char *)) {
+                goto cleanup_failure;
             }
+
+            char **tmp = realloc(
+                list->entries,
+                new_cap * sizeof(char *)
+            );
+
+            if (tmp == NULL)
+                goto cleanup_failure;
 
             list->entries = tmp;
             capacity = new_cap;
         }
 
-        // COPY ENTRY NAME
+        // Copy entry name
         char *copy = strdup(entry->d_name);
-        if (copy == NULL) {
-            // CLEANUP ON FAILURE
-            for (int i = 0; i < list->count; i++) {
-                free(list->entries[i]);
-            }
-            free(list->entries);
-            closedir(dir);
-            return -1;
-        }
+
+        if (copy == NULL)
+            goto cleanup_failure;
 
         list->entries[list->count++] = copy;
     }
 
-    // SUCCESS
-    closedir(dir);
+    if (closedir(dir) == -1) {
+        perror("scan_directory: closedir");
+        goto list_cleanup_failure;
+    }
+
     return list->count;
+
+cleanup_failure:
+    closedir(dir);
+
+list_cleanup_failure:
+    for (int i = 0; i < list->count; i++) {
+        free(list->entries[i]);
+    }
+
+    free(list->entries);
+    list->entries = NULL;
+    list->count = 0;
+
+    return -1;
 }
 
+//
 void free_file_list(FileList *list)
 {
     if (list == NULL || list->entries == NULL)
@@ -196,6 +266,7 @@ void free_file_list(FileList *list)
     list->entries = NULL;
     list->count = 0;
 }
+
 int set_filepath(InputForm *form, int source)
 
 {
@@ -254,7 +325,7 @@ int set_filepath(InputForm *form, int source)
 }
 
 //
-static int get_filename(InputForm *form,int output, int opt) {
+int get_filename(InputForm *form,int output, int opt) {
     int set_filepath_return;
     // NAME_MAX - 4 is to allow as much room as possible without stepping on the extension,
     // with the longest possible extension being .nexc
@@ -285,31 +356,57 @@ static int get_filename(InputForm *form,int output, int opt) {
     }
 
 }
-static int read_choice(const char *prompt, int lo, int hi) {
+
+//
+int read_choice(const char *prompt, int lo, int hi)
+{
     int value;
+
     for (;;) {
         printf("%s", prompt);
-        if (scanf("%d", &value) == 1 && value >= lo && value <= hi) {
-            int c;
-            while ((c = getchar()) != '\n' && c != EOF) { }
-            return value;
+        fflush(stdout);
+
+        int result = scanf("%d", &value);
+
+        if (result == EOF) {
+            return -1;
         }
-        fprintf(stderr, "Invalid input — enter %d or %d.\n", lo, hi);
+
         int c;
         while ((c = getchar()) != '\n' && c != EOF) { }
+
+        if (result == 1 && value >= lo && value <= hi) {
+            return value;
+        }
+
+        if (feof(stdin)) {
+            return -1;
+        }
+
+        fprintf(stderr, "Invalid input — enter a value from %d to %d.\n",
+                lo, hi);
     }
 }
+//
+int in_file_to_nexc_cleanup(FILE *in_file,Export *export_form,InputForm *form)
+{
+    int result = 0;
 
+    if (in_file != NULL && fclose(in_file) == EOF) {
+        result = -1;
+    }
 
-void in_file_to_nexc_cleanup(FILE* in_file, Export *export_form, InputForm *form) {
-    // in_file cleanup
-    fclose(in_file);
-    // form cleanup
-    input_free(form);
-    // export_form cleanup
-    export_form_free(export_form);
+    if (form != NULL && input_free(form) != 0) {
+        result = -1;
+    }
 
+    if (export_form != NULL && export_form_free(export_form) != 0) {
+        result = -1;
+    }
+
+    return result;
 }
+
 EngramStore *engram_trie_get_store(EngramTrie *trie,const char *store_id) {
     int strcmprtn;
     for (size_t i = 0; i < trie->count; i++) {

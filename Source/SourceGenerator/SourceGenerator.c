@@ -16,31 +16,46 @@
 // Input storage
 StructFlags struct_flags;
 
-
-int format_from_export(FILE *export_file, Export *export, int count, int mem_key_idx) {
-    fprintf(export_file, "%s\n", "");
-    char memoryKeyPrefix[5] = "{'";
-    char memoryKeySuffix[5] = "':{";
-    fprintf(export_file, "%s", memoryKeyPrefix);
-    fprintf(export_file,"%s", export->memKey.data[mem_key_idx]);
-    fprintf(export_file, "%s", memoryKeySuffix);
-    for (int i = 0; i < count; i++) {
-        fprintf(export_file, "%s", "'");
-        fprintf(export_file, "%s", export->association.data[i]);
-        fprintf(export_file, "%s", "'");
-        if (i != export->assocCount - 1) {
-            fprintf(export_file, "%c", COMMA);
-        }
-
-    }
-    fprintf(export_file, "%s", "};");
-    if (!export_file) {
+int format_from_export(FILE *export_file, Export *export, int count, int mem_key_idx)
+{
+    if (export_file == NULL || export == NULL ||
+        export->memKey.data == NULL ||
+        export->association.data == NULL ||
+        mem_key_idx < 0 ||
+        (size_t)mem_key_idx >= export->memKey.length)
+    {
         return -1;
     }
-    else {
-        return 1;
-    }
 
+    // Opening memory key
+    if (fprintf(export_file, "\n{'") < 0)
+        return -1;
+
+    // Write memory key from the specified offset
+    size_t mem_key_length = export->memKey.length - (size_t)mem_key_idx;
+
+    if (fwrite(export->memKey.data + mem_key_idx, 1,
+               mem_key_length, export_file) != mem_key_length)
+        return -1;
+
+    // Open associations
+    if (fprintf(export_file, "':{") < 0)
+        return -1;
+
+    // Write association buffer
+    if (fwrite(export->association.data, 1,
+               export->association.length, export_file)
+        != export->association.length)
+        return -1;
+
+    // Close memory key and association structure
+    if (fprintf(export_file, "}};") < 0)
+        return -1;
+
+    if (ferror(export_file))
+        return -1;
+
+    return 1;
 }
 
 int extract_morpheme(const char *data, size_t data_len, size_t *position, Morpheme *morpheme) {

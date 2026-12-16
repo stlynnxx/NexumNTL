@@ -1610,7 +1610,12 @@ be a semi lazy day, but I do plan to do some work in here at the very least!
 
 I'm back after a few days, I meant to be in here yesterday but had a firewood emergency that consumed most of my day.
 
-But i've gotten several functions revised today on the agent file path incluiding more universal functions like match,
+But i've gotten several functions revised today on the agent file path including more universal functions like match,
 encode and verify, which is super helpful. That's where I should pick back up at!
 
+12/16/2026-
 
+I got through revising the first path and now i'm revising human opt -> terminal in!
+
+
+we just finished terminal to nex
