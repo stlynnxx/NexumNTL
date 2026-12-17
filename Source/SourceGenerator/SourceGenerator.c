@@ -76,7 +76,7 @@ int extract_morpheme(const char *data, size_t data_len, size_t *position, Morphe
 
     return 1;
 }
-
+//
 // This is what is actually being appended to the file
 int format(FILE *export_file, InputForm *form, int count) {
     if (!export_file || !form) {
@@ -114,6 +114,8 @@ int format(FILE *export_file, InputForm *form, int count) {
 
     return 1;
 }
+
+//
 // Step Two of the append process, opens the created file
 // and collects input which gets placed into the input storage
 int terminal_inp(FILE* export_file, InputForm *form, int control) {
@@ -196,6 +198,8 @@ int terminal_inp(FILE* export_file, InputForm *form, int control) {
         return -1;
     }
 }
+
+//
 int* count_set(InputForm *form, int *counts) {
     // this loads the size of each row into counts by the letter macro number- entry 0 is the size for A, entry 1 is the size of B, and so forth
     for (int i = 0; i <= 25; i++) {
@@ -208,12 +212,11 @@ int* count_set(InputForm *form, int *counts) {
         }
     }
     return counts;
-
 }
 
+//
 int usrmor_input(FILE *fp, InputForm *form) {
     // This will need to take the updated values matrices themselves and translate them to .nex/.nexc
-    //
     // this is assigning memory keys as first letters
     int *counts[30];
     char letters[30] = {'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'};

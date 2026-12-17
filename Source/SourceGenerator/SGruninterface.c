@@ -5,24 +5,30 @@
 #include "SGruninterface.h"
 #include "SGhelpers.h"
 #include "../main.h"
-int sg_routing(InputForm *form,FILE* export_file,int output, int in_type, int parser_check) {
+
+//
+int sg_routing(InputForm *form, FILE *export_file, int output,
+               int in_type, int parser_check)
+{
     int usr_return;
     int term_return;
-    // FILE *output_file = fopen(form->output_filename.Data, "a");
+
     if (export_file == NULL)
         return 1;
-    // output 0 is nex, 1 is nexc
-    // in_type 0 is terminal, 1 is inFile
+
+    // output: 0 = nex, 1 = nexc
+    // in_type: 0 = terminal, 1 = inFile
+
     if (output == 0) {
-        // This is for handling .nex
+        // Handling .nex
         switch (in_type) {
-            // terminal -> nex
             case 0:
-                // form will be freed as a result of the terminal_input call
+                // form is freed by terminal_inp()
                 term_return = terminal_inp(export_file, form, output);
+
                 if (term_return == -1) {
                     printf("terminal input failure");
-                    exit(-1);
+                    exit(EXIT_FAILURE);
                 }
                 else {
                     printf("Success!");
@@ -30,66 +36,75 @@ int sg_routing(InputForm *form,FILE* export_file,int output, int in_type, int pa
                 break;
 
             case 1:
-                // This is for input coming from usermorpheme
-                // form is freed as a result of usrmor_input
+                // form is freed by usrmor_input()
                 usr_return = usrmor_input(export_file, form);
+
                 if (usr_return == -1) {
                     perror("sgrun failure");
-                    exit(-1);
+                    exit(EXIT_FAILURE);
                 }
                 else {
                     printf("SG run success!");
                 }
                 break;
+
             case 2:
                 break;
+
             default:
                 break;
         }
     }
-    // output = 1
-    else {
-        // This is for handling .nexc
+    else if (output == 1) {
+        // Handling .nexc
         switch (in_type) {
-            // terminal -> nexc
             case 0:
-                // form will be freed as a result of the terminal_input call
+                // form is freed by terminal_inp()
                 term_return = terminal_inp(export_file, form, output);
+
                 if (term_return == -1) {
                     printf("terminal input failure");
-                    exit(-1);
-                }
-                else {
+                    exit(EXIT_FAILURE);
                 }
                 break;
+
             case 1:
-                // This is for input coming from usermorpheme
-                // form is freed as a result of usrmor_input
+                // Input coming from usermorpheme
                 if (parser_check == 0) {
+                    // form is freed by usrmor_input()
                     usr_return = usrmor_input(export_file, form);
+
                     if (usr_return == -1) {
                         perror("sgrun failure");
-                        exit(-1);
+                        exit(EXIT_FAILURE);
                     }
                     else {
                         printf("SG run success!");
                     }
                 }
-                if (parser_check == 1) {}
-                    break;
+                else if (parser_check == 1) {
+                    // Parser-specific input logic goes here.
+                }
+                break;
 
             default:
                 break;
         }
-        if (pCheck) {
+
+        if (parser_check) {
             Export *exp = get_parser_export();
             nexc(export_file, form, exp);
         }
     }
+    else {
+        printf("Invalid output type.\n");
+        fclose(export_file);
+        return 1;
+    }
+
     fclose(export_file);
     return 0;
 }
-
 //
 void send_to_generator(Export *exp, FILE* export_file) {
     format_from_export(export_file,exp, exp->assocCount, 0);

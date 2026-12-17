@@ -60,4 +60,5 @@ inline int format_from_export(FILE *export_file, Export *export, int count, int 
 inline int nexc(FILE *fp, InputForm *form, Export *exp);
 inline int terminal_inp(FILE* export_file, InputForm *form, int control);
 inline int format(FILE *export_file, InputForm *form, int count);
+int usrmor_input(FILE *fp, InputForm *form);
 #endif //SOURCEGENERATOR_H
