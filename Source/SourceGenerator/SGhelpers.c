@@ -5,6 +5,7 @@
 #include "SGhelpers.h"
 #include "../SymbolTable/SymbolTable.h"
 #include "SourceGenerator.h"
+#include <stdint.h>
 
 //
 static int ph_dynamic_buffer_init(DynamicBuffers *buffer, size_t capacity)
@@ -53,7 +54,11 @@ InputForm* input_init(void)
 }
 
 //
-int input_free(InputForm *form) {
+int input_free(InputForm *form)
+{
+    if (form == NULL)
+        return -1;
+
     free(form->associators.data);
     free(form->associations.data);
     free(form->memoryKey.data);
@@ -69,277 +74,67 @@ int input_free(InputForm *form) {
     free(form->encoded_associations.data);
     free(form->encoded_associators.data);
     free(form->wC.data);
+
     free(form);
-    form = NULL;
+
     return 0;
 }
 
 //
-int in_ensure_capacity(InputForm *form, size_t extra, int control) {
-    size_t needed;
-    size_t capacity;
-    char *tmp;
+int in_ensure_capacity(InputForm *form, size_t extra, int control)
+{
+    if (form == NULL)
+        return -1;
+
+    DynamicBuffers *buffer = NULL;
+
     switch (control) {
-        case 0:
-            needed = form->memoryKey.length + extra;
-            if (needed <= form->memoryKey.capacity) {
-                return 0;
-            }
-            capacity = form->memoryKey.capacity ? form->memoryKey.capacity : 16;
-            while (needed > capacity) {
-                capacity *= 2;
-            }
-            tmp = realloc(form->memoryKey.data, capacity);
-            if (!tmp)
-                return -1;
+        case 0:  buffer = &form->memoryKey; break;
+        case 1:  buffer = &form->associations; break;
+        case 2:  buffer = &form->associators; break;
+        case 3:  buffer = &form->memoryKeyBuffer; break;
+        case 4:  buffer = &form->associationBuffer; break;
+        case 5:  buffer = &form->associatorBuffer; break;
+        case 6:  buffer = &form->output_filename; break;
+        case 7:  buffer = &form->input_filename; break;
+        case 8:  buffer = &form->output_filepath; break;
+        case 9:  buffer = &form->input_filepath; break;
+        case 10: buffer = &form->terminal_input; break;
+        case 11: buffer = &form->encoded_memoryKey; break;
+        case 12: buffer = &form->encoded_associations; break;
+        case 13: buffer = &form->encoded_associators; break;
+        case 14: buffer = &form->wC; break;
 
-            form->memoryKey.data = tmp;
-            form->memoryKey.capacity = capacity;
-            return 0;
-            break;
-
-        case 1:
-            needed = form->associations.length + extra;
-            if (needed <= form->associations.capacity) {
-                return 0;
-            }
-            capacity = form->associations.capacity ? form->associations.capacity : 16;
-            while (needed > capacity) {
-                capacity *= 2;
-            }
-            tmp = realloc(form->associations.data, capacity);
-            if (!tmp)
-                return -1;
-
-            form->associations.data = tmp;
-            form->associations.capacity = capacity;
-            return 0;
-            break;
-        case 2:
-            needed = form->associators.length + extra;
-            if (needed <= form->associators.capacity) {
-                return 0;
-            }
-            capacity = form->associators.capacity ? form->associators.capacity : 16;
-            while (needed > capacity) {
-                capacity *= 2;
-            }
-            tmp = realloc(form->associators.data, capacity);
-            if (!tmp)
-                return -1;
-
-            form->associators.data = tmp;
-            form->associators.capacity = capacity;
-            return 0;
-            break;
-        case 3:
-            needed = form->memoryKeyBuffer.length + extra;
-            if (needed <= form->memoryKeyBuffer.capacity) {
-                return 0;
-            }
-            capacity = form->memoryKeyBuffer.capacity ? form->memoryKeyBuffer.capacity : 16;
-            while (needed > capacity) {
-                capacity *= 2;
-            }
-            tmp = realloc(form->memoryKeyBuffer.data, capacity);
-            if (!tmp)
-                return -1;
-
-            form->memoryKeyBuffer.data = tmp;
-            form->memoryKeyBuffer.capacity = capacity;
-            return 0;
-            break;
-        case 4:
-            needed = form->associationBuffer.length + extra;
-            if (needed <= form->associators.capacity) {
-                return 0;
-            }
-            capacity = form->associationBuffer.capacity ? form->associationBuffer.capacity : 16;
-            while (needed > capacity) {
-                capacity *= 2;
-            }
-            tmp = realloc(form->associationBuffer.data, capacity);
-            if (!tmp)
-                return -1;
-
-            form->associationBuffer.data = tmp;
-            form->associationBuffer.capacity = capacity;
-            return 0;
-            break;
-        case 5:
-            needed = form->associatorBuffer.length + extra;
-            if (needed <= form->associators.capacity) {
-                return 0;
-            }
-            capacity = form->associatorBuffer.capacity ? form->associatorBuffer.capacity : 16;
-            while (needed > capacity) {
-                capacity *= 2;
-            }
-            tmp = realloc(form->associatorBuffer.data, capacity);
-            if (!tmp)
-                return -1;
-
-            form->associatorBuffer.data = tmp;
-            form->associatorBuffer.capacity = capacity;
-            return 0;
-            break;
-        case 6:
-            needed = form->output_filename.length + extra;
-            if (needed <= form->output_filename.capacity) {
-                return 0;
-            }
-            capacity = form->output_filename.capacity ? form->output_filename.capacity : 16;
-            while (needed > capacity) {
-                capacity *= 2;
-            }
-            tmp = realloc(form->output_filename.data, capacity);
-            if (!tmp)
-                return -1;
-
-            form->output_filename.data = tmp;
-            form->output_filename.capacity = capacity;
-            return 0;
-            break;
-        case 7:
-            needed = form->input_filename.length + extra;
-            if (needed <= form->input_filename.capacity) {
-                return 0;
-            }
-            capacity = form->input_filename.capacity ? form->output_filename.capacity : 16;
-            while (needed > capacity) {
-                capacity *= 2;
-            }
-            tmp = realloc(form->input_filename.data, capacity);
-            if (!tmp)
-                return -1;
-
-            form->input_filename.data = tmp;
-            form->input_filename.capacity = capacity;
-            return 0;
-            break;
-        case 8:
-            needed = form->output_filepath.length + extra;
-            if (needed <= form->output_filename.capacity) {
-                return 0;
-            }
-            capacity = form->output_filepath.capacity ? form->output_filepath.capacity : 16;
-            while (needed > capacity) {
-                capacity *= 2;
-            }
-            tmp = realloc(form->output_filepath.data, capacity);
-            if (!tmp)
-                return -1;
-
-            form->output_filepath.data = tmp;
-            form->output_filepath.capacity = capacity;
-            return 0;
-            break;
-        case 9:
-            needed = form->input_filepath.length + extra;
-            if (needed <= form->input_filename.capacity) {
-                return 0;
-            }
-            capacity = form->input_filepath.capacity ? form->input_filepath.capacity : 16;
-            while (needed > capacity) {
-                capacity *= 2;
-            }
-            tmp = realloc(form->input_filepath.data, capacity);
-            if (!tmp)
-                return -1;
-
-            form->input_filepath.data = tmp;
-            form->input_filepath.capacity = capacity;
-            return 0;
-            break;
-        case 10:
-            needed = form->terminal_input.length + extra;
-            if (needed <= form->input_filename.capacity) {
-                return 0;
-            }
-            capacity = form->terminal_input.capacity ? form->terminal_input.capacity : 16;
-            while (needed > capacity) {
-                capacity *= 2;
-            }
-            tmp = realloc(form->terminal_input.data, capacity);
-            if (!tmp)
-                return -1;
-
-            form->terminal_input.data = tmp;
-            form->terminal_input.capacity = capacity;
-            return 0;
-            break;
-        case 11:
-            needed = form->encoded_memoryKey.length + extra;
-            if (needed <= form->encoded_memoryKey.capacity) {
-                return 0;
-            }
-            capacity = form->encoded_memoryKey.capacity ? form->encoded_memoryKey.capacity : 16;
-            while (needed > capacity) {
-                capacity *= 2;
-            }
-            tmp = realloc(form->encoded_memoryKey.data, capacity);
-            if (!tmp)
-                return -1;
-
-            form->encoded_memoryKey.data = tmp;
-            form->encoded_memoryKey.capacity = capacity;
-            return 0;
-            break;
-        case 12:
-            needed = form->encoded_associations.length + extra;
-            if (needed <= form->encoded_associations.capacity) {
-                return 0;
-            }
-            capacity = form->encoded_associations.capacity ? form->encoded_associations.capacity : 16;
-            while (needed > capacity) {
-                capacity *= 2;
-            }
-            tmp = realloc(form->encoded_associations.data, capacity);
-            if (!tmp)
-                return -1;
-
-            form->encoded_associations.data = tmp;
-            form->encoded_associations.capacity = capacity;
-            return 0;
-            break;
-        case 13:
-            needed = form->encoded_associators.length + extra;
-            if (needed <= form->encoded_associators.capacity) {
-                return 0;
-            }
-            capacity = form->encoded_associators.capacity ? form->encoded_associators.capacity : 16;
-            while (needed > capacity) {
-                capacity *= 2;
-            }
-            tmp = realloc(form->encoded_associators.data, capacity);
-            if (!tmp)
-                return -1;
-
-            form->encoded_associators.data = tmp;
-            form->encoded_associators.capacity = capacity;
-            return 0;
-            break;
-        case 14:
-            needed = form->wC.length + extra;
-            if (needed <= form->wC.capacity) {
-                return 0;
-            }
-            capacity = form->wC.capacity ? form->wC.capacity : 16;
-            while (needed > capacity) {
-                capacity *= 2;
-            }
-            tmp = realloc(form->wC.data, capacity);
-            if (!tmp)
-                return -1;
-
-            form->wC.data = tmp;
-            form->wC.capacity = capacity;
-            return 0;
-            break;
         default:
             return -1;
-            break;
     }
+
+    if (extra > SIZE_MAX - buffer->length)
+        return -1;
+
+    size_t needed = buffer->length + extra;
+
+    if (needed <= buffer->capacity)
+        return 0;
+
+    size_t capacity = buffer->capacity ? buffer->capacity : 16;
+
+    while (capacity < needed) {
+        if (capacity > SIZE_MAX / 2)
+            return -1;
+
+        capacity *= 2;
+    }
+
+    char *tmp = realloc(buffer->data, capacity);
+
+    if (tmp == NULL)
+        return -1;
+
+    buffer->data = tmp;
+    buffer->capacity = capacity;
+
+    return 0;
 }
 
 // append_bytes is for appending raw bytes from the given input
@@ -460,133 +255,43 @@ int unsigned_char_in_append_bytes(InputForm *form, unsigned char *encoded, size_
 }
 
 //
-int in_append_bytes(InputForm *form, char *byte, size_t x, int control) {
-   switch (control) {
-        case 0:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->memoryKey.data + form->memoryKey.length, byte + COMMA, x);
-            form->memoryKey.length += x;
-           return 0;
-            break;
+int in_append_bytes(InputForm *form, const char *byte,
+                    size_t x, int control)
+{
+    if (form == NULL || (byte == NULL && x > 0))
+        return -1;
 
-        case 1:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->associations.data + form->associations.length, byte + COMMA, x);
-            form->associations.length += x;
-           return 0;
-            break;
-        case 2:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->associators.data + form->associators.length, byte + COMMA, x);
-            form->associators.length += x;
-           return 0;
-            break;
-        case 3:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->memoryKeyBuffer.data + form->memoryKey.length, byte + COMMA, x);
-            form->memoryKeyBuffer.length += x;
-           return 0;
-            break;
-        case 4:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->associationBuffer.data + form->associationBuffer.length, byte + COMMA, x);
-            form->associationBuffer.length += x;
-           return 0;
-            break;
-        case 5:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->associatorBuffer.data + form->associatorBuffer.length, byte + COMMA, x);
-            form->associatorBuffer.length += x;
-           return 0;
-            break;
-        case 6:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->output_filename.data + form->output_filename.length, byte + COMMA, x);
-            form->output_filename.length += x;
-           return 0;
-            break;
-       case 7:
-           if (in_ensure_capacity(&*form, x, control) != 0) {
-               return -1;
-           }
-           memcpy(form->input_filename.data + form->input_filename.length, byte + COMMA, x);
-           form->input_filename.length += x;
-           return 0;
-           break;
-       case 8:
-           if (in_ensure_capacity(&*form, x, control) != 0) {
-               return -1;
-           }
-           memcpy(form->output_filepath.data + form->output_filepath.length, byte + COMMA, x);
-           form->output_filepath.length += x;
-           return 0;
-           break;
-       case 9:
-           if (in_ensure_capacity(&*form, x, control) != 0) {
-               return -1;
-           }
-           memcpy(form->input_filepath.data + form->input_filepath.length, byte + COMMA, x);
-           form->input_filepath.length += x;
-           return 0;
-           break;
-       case 10:
-           if (in_ensure_capacity(&*form, x, control) != 0) {
-               return -1;
-           }
-           memcpy(form->terminal_input.data + form->terminal_input.length, byte + COMMA, x);
-           form->terminal_input.length += x;
-           return 0;
-           break;
-       case 11:
-           if (in_ensure_capacity(&*form, x, control) != 0) {
-               return -1;
-           }
-           memcpy(form->encoded_memoryKey.data + form->encoded_memoryKey.length, byte + COMMA, x);
-           form->encoded_memoryKey.length += x;
-           return 0;
-           break;
-       case 12:
-           if (in_ensure_capacity(&*form, x, control) != 0) {
-               return -1;
-           }
-           memcpy(form->encoded_associations.data + form->encoded_associations.length, byte + COMMA, x);
-           form->encoded_associations.length += x;
-           return 0;
-           break;
-       case 13:
-           if (in_ensure_capacity(&*form, x, control) != 0) {
-               return -1;
-           }
-           memcpy(form->encoded_associators.data + form->encoded_associators.length, byte + COMMA, x);
-           form->encoded_associators.length += x;
-           return 0;
-           break;
-       case 14:
-           if (in_ensure_capacity(&*form, x, control) != 0) {
-               return -1;
-           }
-           memcpy(form->wC.data + form->wC.length, byte + COMMA, x);
-           form->wC.length += x;
-           return 0;
-           break;
-       default:
+    DynamicBuffers *buffer = NULL;
+
+    switch (control) {
+        case 0:  buffer = &form->memoryKey; break;
+        case 1:  buffer = &form->associations; break;
+        case 2:  buffer = &form->associators; break;
+        case 3:  buffer = &form->memoryKeyBuffer; break;
+        case 4:  buffer = &form->associationBuffer; break;
+        case 5:  buffer = &form->associatorBuffer; break;
+        case 6:  buffer = &form->output_filename; break;
+        case 7:  buffer = &form->input_filename; break;
+        case 8:  buffer = &form->output_filepath; break;
+        case 9:  buffer = &form->input_filepath; break;
+        case 10: buffer = &form->terminal_input; break;
+        case 11: buffer = &form->encoded_memoryKey; break;
+        case 12: buffer = &form->encoded_associations; break;
+        case 13: buffer = &form->encoded_associators; break;
+        case 14: buffer = &form->wC; break;
+
+        default:
             return -1;
-            break;
-    } // EOS
+    }
+
+    if (in_ensure_capacity(form, x, control) != 0)
+        return -1;
+
+    if (x > 0) {
+        memcpy(buffer->data + buffer->length, byte, x);
+        buffer->length += x;
+    }
+
     return 0;
 }
 
@@ -596,8 +301,9 @@ int unsigned_char_in_append_string(InputForm  *form, unsigned char *encodedStrin
 
 //
 // This is an interface for passing a string to append bytes
-int in_append_string(InputForm *form, char *string, size_t x, int control) {
-    return (in_append_bytes(form, string, x, control));
+int in_append_string(InputForm *form, const char *string, size_t x, int control)
+{
+    return in_append_bytes(form, string, x, control);
 }
 
 // This is an interface for passing chars to append_bytes

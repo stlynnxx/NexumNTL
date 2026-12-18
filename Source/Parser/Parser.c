@@ -241,6 +241,8 @@ void engram_nexc_encode(MemoryKeyStore *memory_key_store, int struct_flag) {
     unsigned char encodedMorpheme[2];
 
 }
+
+//
 void nexc_encode(InputForm *form,FILE* export_file, int struct_flag)
 {
     unsigned char trans_row;
@@ -253,209 +255,84 @@ void nexc_encode(InputForm *form,FILE* export_file, int struct_flag)
     unsigned_char_in_append_string(form, encodedMorpheme,sizeof(encodedMorpheme),struct_flag);
 }
 
+//
 
-bool terminal_to_nexc_verify(InputForm *form, FILE* export_file,int rowSiZe, int row, int struct_flag, bool return_bool)
+bool terminal_to_nexc_verify(
+    InputForm *form,
+    FILE *export_file,
+    int rowSiZe,
+    int row,
+    int struct_flag,
+    bool return_bool)
 {
+    if (form == NULL || export_file == NULL ||
+        row < 0 || row >= 26 || rowSiZe < 0) {
+        return false;
+        }
+
     Export *export_form = export_form_init();
+
+    if (export_form == NULL)
+        return false;
+
     bool add_p_check = false;
-    bool row_exhaustion = false;
-    int extended_i;
 
-    for (int i = 0; i <= rowSiZe; i++)
-    {
-        if (valuesMatrix[row][i] == NULL) return_bool = false; return return_bool;
-            switch (struct_flag) {
-                case 0:
-                    if (strncmp(form->memoryKey.data, valuesMatrix[row][i], form->memoryKey.length) == 0)
-                    {
-                        // match is found here
-                        form->found_i = i;
-                        form->found_row = row;
-                        return_bool = true;
-                        return return_bool;
-                    }
-                    else {
-                        if (i == rowSiZe) {
-                            row_exhaustion = true;
-                        }
-                        if (row_exhaustion == true) {
-                            extended_i = i + 1;
-                            // We need to catch the unverified morpheme here and then hand it over to usrmor
-                            form->found_i = extended_i;
-                            add_p_check = terminal_to_nexc_usrmor_add_p(form,export_form,export_file, form->found_i, add_p_check);
-                            if (add_p_check == true) {
-                                terminal_to_nexc_verify(form, export_file, rowSiZe,row, struct_flag, return_bool);
-                                return_bool = true;
-                                return return_bool;
-                            }
-                        }
-                    }
-                    break;
-                case 1:
-                    if (strncmp(form->associations.data, valuesMatrix[row][i], form->associations.length) == 0)
-                    {
-                        // match is found here
-                        form->found_i = i;
-                        form->found_row = row;
-                        return_bool = true;
-                        return return_bool;
-                    }
-                    else {
-                        if (i == rowSiZe) {
-                            row_exhaustion = true;
-                        }
-                        if (row_exhaustion == true) {
-                            extended_i = i + 1;
-                            // We need to catch the unverified morpheme here and then hand it over to usrmor
-                            form->found_i = extended_i;
-                            add_p_check = terminal_to_nexc_usrmor_add_p(form,export_form,export_file, form->found_i, add_p_check);
-                            if (add_p_check == true) {
-                                terminal_to_nexc_verify(form, export_file, rowSiZe,row, struct_flag, return_bool);
-                                return_bool = true;
-                                return return_bool;
-                            }
-                        }
-                    }
-                    break;
-                case 2:
-                    if (strncmp(form->associators.data, valuesMatrix[row][i], form->associators.length) == 0)
-                    {
-                        // match is found here
-                        form->found_i = i;
-                        form->found_row = row;
-                        return_bool = true;
-                        return return_bool;
-                    }
-                    else {
-                        if (i == rowSiZe) {
-                            row_exhaustion = true;
-                        }
-                        if (row_exhaustion == true) {
-                            extended_i = i + 1;
-                            // We need to catch the unverified morpheme here and then hand it over to usrmor
-                            form->found_i = extended_i;
-                            add_p_check = terminal_to_nexc_usrmor_add_p(form,export_form,export_file, form->found_i, add_p_check);
-                            if (add_p_check == true) {
-                                terminal_to_nexc_verify(form, export_file, rowSiZe,row, struct_flag, return_bool);
-                                return_bool = true;
-                                return return_bool;
-                            }
-                        }
-                    }
-                    break;
-                case 3:
-                    if (strncmp(form->memoryKeyBuffer.data, valuesMatrix[row][i], form->memoryKeyBuffer.length) == 0)
-                    {
-                        // match is found here
-                        form->found_i = i;
-                        form->found_row = row;
-                        return_bool = true;
-                        return return_bool;
-                    }
-                    else {
-                        if (i == rowSiZe) {
-                            row_exhaustion = true;
-                        }
-                        if (row_exhaustion == true) {
-                            extended_i = i + 1;
-                            // We need to catch the unverified morpheme here and then hand it over to usrmor
-                            form->found_i = extended_i;
-                            add_p_check = terminal_to_nexc_usrmor_add_p(form,export_form,export_file, form->found_i, add_p_check);
-                            if (add_p_check == true) {
-                                terminal_to_nexc_verify(form, export_file, rowSiZe,row, struct_flag, return_bool);
-                                return_bool = true;
-                                return return_bool;
-                            }
-                        }
-                    }
-                    break;
-                case 4:
-                    if (strncmp(form->associationBuffer.data, valuesMatrix[row][i], form->associationBuffer.length) == 0)
-                    {
-                        // match is found here
-                        form->found_i = i;
-                        form->found_row = row;
-                        return_bool = true;
-                        return return_bool;
-                    }
-                    else {
-                        if (i == rowSiZe) {
-                            row_exhaustion = true;
-                        }
-                        if (row_exhaustion == true) {
-                            extended_i = i + 1;
-                            // We need to catch the unverified morpheme here and then hand it over to usrmor
-                            form->found_i = extended_i;
-                            add_p_check = terminal_to_nexc_usrmor_add_p(form,export_form,export_file, form->found_i, add_p_check);
-                            if (add_p_check == true) {
-                                terminal_to_nexc_verify(form, export_file, rowSiZe,row, struct_flag, return_bool);
-                                return_bool = true;
-                                return return_bool;
-                            }
-                        }
-                    }
-                    break;
-                case 5:
-                    if (strncmp(form->associatorBuffer.data, valuesMatrix[row][i], form->associatorBuffer.length) == 0)
-                    {
-                        // match is found here
-                        form->found_i = i;
-                        form->found_row = row;
-                        return_bool = true;
-                        return return_bool;
-                    }
-                    else {
-                        if (i == rowSiZe) {
-                            row_exhaustion = true;
-                        }
-                        if (row_exhaustion == true) {
-                            extended_i = i + 1;
-                            // We need to catch the unverified morpheme here and then hand it over to usrmor
-                            form->found_i = extended_i;
-                            add_p_check = terminal_to_nexc_usrmor_add_p(form,export_form,export_file, form->found_i, add_p_check);
-                            if (add_p_check == true) {
-                                terminal_to_nexc_verify(form, export_file, rowSiZe,row, struct_flag, return_bool);
-                                return_bool = true;
-                                return return_bool;
-                            }
-                        }
-                    }
-                    break;
-                case 6:
-                    if (strncmp(form->output_filename.data, valuesMatrix[row][i], form->output_filename.length) == 0)
-                    {
-                        // match is found here
-                        form->found_i = i;
-                        form->found_row = row;
-                        return_bool = true;
-                        return return_bool;
-                    }
-                    else {
-                        if (i == rowSiZe) {
-                            row_exhaustion = true;
-                        }
-                        if (row_exhaustion == true) {
-                            extended_i = i + 1;
-                            // We need to catch the unverified morpheme here and then hand it over to usrmor
-                            form->found_i = extended_i;
-                            add_p_check = terminal_to_nexc_usrmor_add_p(form,export_form,export_file, form->found_i, add_p_check);
-                            if (add_p_check == true) {
-                                terminal_to_nexc_verify(form, export_file, rowSiZe,row, struct_flag, return_bool);
-                                return_bool = true;
-                                return return_bool;
-                            }
-                        }
-                    }
-                    break;
-                default:
-                    return_bool = false;
-                    return return_bool;
-                    break;
-            } // EOS
+    DynamicBuffers *buffer = NULL;
+
+    switch (struct_flag) {
+        case 0: buffer = &form->memoryKey; break;
+        case 1: buffer = &form->associations; break;
+        case 2: buffer = &form->associators; break;
+        case 3: buffer = &form->memoryKeyBuffer; break;
+        case 4: buffer = &form->associationBuffer; break;
+        case 5: buffer = &form->associatorBuffer; break;
+
+        default:
+            return false;
     }
-    return -1;
 
+    if (buffer->data == NULL || buffer->length == 0)
+        return false;
+
+    for (int i = 0; i < rowSiZe; i++) {
+
+        if (valuesMatrix[row][i] == NULL)
+            continue;
+
+        size_t matrix_length = strlen(valuesMatrix[row][i]);
+
+        if (buffer->length == matrix_length &&
+            memcmp(buffer->data, valuesMatrix[row][i],
+                   buffer->length) == 0) {
+
+            form->found_i = i;
+            form->found_row = row;
+
+            return_bool = true;
+            return return_bool;
+                   }
+    }
+
+    // No existing match was found.
+    // Pass the unverified morpheme to usermorpheme handling.
+
+    form->found_i = rowSiZe;
+
+    add_p_check = terminal_to_nexc_usrmor_add_p(
+        form,
+        export_form,
+        export_file,
+        form->found_i,
+        add_p_check
+    );
+
+    if (add_p_check == true) {
+        return true;
+    }
+
+    return false;
 }
+
 
 
 

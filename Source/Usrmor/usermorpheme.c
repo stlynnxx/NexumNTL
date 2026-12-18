@@ -13,10 +13,12 @@
 #define TERMINAL_SOURCE_FLAG 0
 #define FILE_SOURCE_FLAG 1
 
+//
 void usrmor_commit(InputForm *form, Export *export, FILE* export_file, ParserBuffers *pbuffers, int row, int row_size,int flag) {
     verify(export, form,export_file, pbuffers, row, row_size,flag);
 }
 
+//
 void usrmor_match(InputForm *form, Export *export_form, FILE* export_file, ParserBuffers *pbuffers, Unencoded *unencoded, char first_letter, bool pCheck, int flag) {
     int found_i;
     int row_size;
@@ -215,16 +217,45 @@ void usrmor_match(InputForm *form, Export *export_form, FILE* export_file, Parse
             nexc_encode(form,export_file,found_i, row_size, usrmor_idx);
         }
 }
-bool terminal_to_nexc_usrmor_add_p(InputForm *form, Export *export_form, FILE* export_file,int foundI, bool add_p_check) {
-    add_p_check = true;
+
+//
+
+bool terminal_to_nexc_usrmor_add_p(
+    InputForm *form,
+    Export *export_form,
+    FILE *export_file,
+    int foundI,
+    bool add_p_check)
+{
+    if (form == NULL || export_form == NULL || export_file == NULL)
+        return false;
+
     Unencoded *unencoded = unencoded_init();
-    terminalToNexcUsrAppendString(unencoded, form);
-    // input_free(form);
+
+    if (unencoded == NULL)
+        return false;
+
+    if (terminalToNexcUsrAppendString(unencoded, form) != 0) {
+        // Unencoded cleanup still needs to be added here.
+        return false;
+    }
+
+    if (unencoded->morpheme.data == NULL ||
+        unencoded->morpheme.length == 0) {
+        // Unencoded cleanup still needs to be added here.
+        return false;
+        }
+
     char firstLetter = unencoded->morpheme.data[0];
-    usrmor_match(form, export_form, export_file,unencoded, firstLetter, foundI, add_p_check);
+
+    add_p_check = usrmor_match(form,export_form,export_file,unencoded,firstLetter,foundI,add_p_check);
+
+    // Unencoded cleanup still needs to be added here.
+
     return add_p_check;
 }
 
+//
 void usrmor_add_p(InputForm *form,Export *export,FILE *export_file,ParserBuffers *pbuffers,char *byte,int foundI,int flag)
 {
     bool pCheck = true;

@@ -4,25 +4,37 @@
 
 #include "usrmorhelpers.h"
 
+//
+Unencoded* unencoded_init(void)
+{
+    Unencoded *unencoded = calloc(1, sizeof(Unencoded));
 
-Unencoded* unencoded_init() {
-    Unencoded* unencoded = (Unencoded*)malloc(sizeof(Unencoded));
-    unencoded->morpheme.length = 0;
-    unencoded->morpheme.capacity = 0;
-    unencoded->memoryKey.capacity = 0;
-    unencoded->memoryKey.length = 0;
-    unencoded->association.length = 0;
-    unencoded->association.capacity = 0;
-    unencoded->associator.length = 0;
-    unencoded->associator.capacity = 0;
+    if (unencoded == NULL)
+        return NULL;
+
     unencoded->morpheme.data = malloc(16);
     unencoded->memoryKey.data = malloc(16);
     unencoded->association.data = malloc(16);
     unencoded->associator.data = malloc(16);
-    if (!unencoded->morpheme.data || unencoded->memoryKey.data || unencoded->association.data || unencoded->associator.data) {
-        perror("malloc failure");
-        exit(-1);
-    }
+
+    if (unencoded->morpheme.data == NULL ||
+        unencoded->memoryKey.data == NULL ||
+        unencoded->association.data == NULL ||
+        unencoded->associator.data == NULL) {
+
+        free(unencoded->morpheme.data);
+        free(unencoded->memoryKey.data);
+        free(unencoded->association.data);
+        free(unencoded->associator.data);
+        free(unencoded);
+        return NULL;
+        }
+
+    unencoded->morpheme.capacity = 16;
+    unencoded->memoryKey.capacity = 16;
+    unencoded->association.capacity = 16;
+    unencoded->associator.capacity = 16;
+
     return unencoded;
 }
 
@@ -55,6 +67,7 @@ int usr_ensure_capacity(Unencoded *unencoded, size_t extra) {
     return 0;
 }
 
+//
 // append_bytes is for appending raw bytes from the given input
 int usr_append_bytes(Unencoded *unencoded, InputForm *form, size_t x) {
     if (usr_ensure_capacity(unencoded, x) != 0) {
@@ -64,10 +77,12 @@ int usr_append_bytes(Unencoded *unencoded, InputForm *form, size_t x) {
     unencoded->morpheme.length += x;
     return 0;
 }
+//
 // This is an interface for passing a string to append bytes
 int terminalToNexcUsrAppendString(Unencoded *unencoded, InputForm *form) {
     return (usr_append_bytes(unencoded, form,  sizeof(form)));
 }
+
 int usr_append_string(Unencoded *unencoded, char *byte, int foundI, size_t x) {
     return (usr_append_bytes(unencoded, byte,  sizeof(byte)));
 }

@@ -57,43 +57,53 @@ int format_from_export(FILE *export_file, Export *export, int count, int mem_key
 
     return 1;
 }
-
-int extract_morpheme(const char *data, size_t data_len, size_t *position, Morpheme *morpheme) {
-    if (*position >= data_len) {
+//
+int extract_morpheme(const char *data, size_t data_len,
+                     size_t *position, Morpheme *morpheme)
+{
+    if (data == NULL || position == NULL || morpheme == NULL)
         return 0;
-    }
+
+    if (*position >= data_len)
+        return 0;
 
     size_t start = *position;
     size_t end = start;
 
-    while (end < data_len && data[end] != ',' && data[end] != COMMA) {
+    while (end < data_len && data[end] != COMMA) {
         end++;
     }
 
     morpheme->start = start;
     morpheme->length = end - start;
+
     *position = (end < data_len) ? end + 1 : end;
 
     return 1;
 }
 //
 // This is what is actually being appended to the file
-int format(FILE *export_file, InputForm *form, int count) {
-    if (!export_file || !form) {
+int format(FILE *export_file, InputForm *form, int count)
+{
+    if (export_file == NULL || form == NULL ||
+        form->memoryKey.data == NULL ||
+        (form->associations.length > 0 &&
+         form->associations.data == NULL)) {
         return -1;
-    }
+         }
+
+    (void)count;
 
     size_t pos = 0;
     Morpheme current;
+    int first = 1;
 
-    fprintf(export_file, "%s\n", "");
+    fprintf(export_file, "\n{'");
 
-    char memoryKeyPrefix[5] = "{'";
-    char memoryKeySuffix[5] = "':{";
+    fwrite(form->memoryKey.data, 1,
+           form->memoryKey.length, export_file);
 
-    fprintf(export_file, "%s", memoryKeyPrefix);
-    fprintf(export_file, "%s", form->memoryKey.data);
-    fprintf(export_file, "%s", memoryKeySuffix);
+    fprintf(export_file, "':{");
 
     while (extract_morpheme(
         form->associations.data,
@@ -101,18 +111,22 @@ int format(FILE *export_file, InputForm *form, int count) {
         &pos,
         &current
     )) {
-        for (size_t j = 0; j < current.length; j++) {
-            fputc(form->associations.data[current.start + j], export_file);
-        }
+        if (!first)
+            fputc(COMMA, export_file);
 
-        if (pos < form->associations.length) {
-            fputc(',', export_file);
-        }
+        fwrite(
+            form->associations.data + current.start,
+            1,
+            current.length,
+            export_file
+        );
+
+        first = 0;
     }
 
     fprintf(export_file, "};");
 
-    return 1;
+    return ferror(export_file) ? -1 : 1;
 }
 
 //
@@ -200,42 +214,92 @@ int terminal_inp(FILE* export_file, InputForm *form, int control) {
 }
 
 //
-int* count_set(InputForm *form, int *counts) {
-    // this loads the size of each row into counts by the letter macro number- entry 0 is the size for A, entry 1 is the size of B, and so forth
-    for (int i = 0; i <= 25; i++) {
-        counts[i] = sizeof(valuesMatrix[i])/sizeof(valuesMatrix[i][0]);
+int* count_set(InputForm *form, int *counts)
+{
+    if (form == NULL || counts == NULL)
+        return NULL;
+
+    for (int i = 0; i < 26; i++) {
+        counts[i] = 0;
+
+        for (size_t j = 0;
+             j < sizeof(valuesMatrix[i]) / sizeof(valuesMatrix[i][0]);
+             j++) {
+
+            if (valuesMatrix[i][j] != NULL) {
+                counts[i]++;
+            }
+             }
     }
 
-    for (int k = 0; k <= 25; k++) {
-        for (int l = 0; l < counts[k]; l++) {
-            in_append_string(form, valuesMatrix[k][l], sizeof(valuesMatrix[k][l]), 1);
-        }
-    }
     return counts;
 }
 
 //
-int usrmor_input(FILE *fp, InputForm *form) {
-    // This will need to take the updated values matrices themselves and translate them to .nex/.nexc
-    // this is assigning memory keys as first letters
-    int *counts[30];
-    char letters[30] = {'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z'};
-    for (int i = 0; i <= 25; i++) {
-        form->memoryKey.data[i] = letters[i];
+int usrmor_input(FILE *fp, InputForm *form)
+{
+    if (fp == NULL || form == NULL)
+        return -1;
+
+    int counts[26] = {0};
+
+    const char letters[26] = {
+        'A', 'B', 'C', 'D', 'E', 'F', 'G',
+        'H', 'I', 'J', 'K', 'L', 'M', 'N',
+        'O', 'P', 'Q', 'R', 'S', 'T', 'U',
+        'V', 'W', 'X', 'Y', 'Z'
+    };
+
+    if (count_set(form, counts) == NULL)
+        return -1;
+
+    for (int i = 0; i < 26; i++) {
+
+        if (counts[i] == 0)
+            continue;
+
+        // Reset the buffers for this record.
+        form->memoryKey.length = 0;
+        form->associations.length = 0;
+
+        // Assign the memory key.
+        if (in_append_bytes(form, &letters[i], 1, 0) != 0)
+            return -1;
+
+        // Load this row's morphemes.
+        for (size_t j = 0;
+             j < sizeof(valuesMatrix[i]) / sizeof(valuesMatrix[i][0]);
+             j++) {
+
+            if (valuesMatrix[i][j] == NULL)
+                continue;
+
+            // Add a delimiter before every entry except the first.
+            if (form->associations.length > 0) {
+                char delimiter = COMMA;
+
+                if (in_append_bytes(
+                    form, &delimiter, 1, 1
+                ) != 0) {
+                    return -1;
+                }
+            }
+
+            size_t length = strlen(valuesMatrix[i][j]);
+
+            if (in_append_string(
+                form, valuesMatrix[i][j], length, 1
+            ) != 0) {
+                return -1;
+            }
+             }
+
+        // Write this letter's record.
+        if (format(fp, form, counts[i]) == -1)
+            return -1;
     }
 
-    *counts = count_set(form, *counts);
-    format(fp, form, *counts[A],  A);
-    free(form->associators.data);
-    form->associators.data = NULL;
-    for (int i = 1; i <= 25; i++) {
-        form->associators.data = malloc(32);
-        *counts = count_set(form, *counts);
-        format(fp, form, *counts[i], i);
-        free(form->associations.data);
-        form->associations.data = NULL;
-    }
-    return 0;
+    return 1;
 }
 
 int nexc(FILE *fp, InputForm *form, Export *exp) {
