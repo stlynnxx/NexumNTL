@@ -257,13 +257,7 @@ void nexc_encode(InputForm *form,FILE* export_file, int struct_flag)
 
 //
 
-bool terminal_to_nexc_verify(
-    InputForm *form,
-    FILE *export_file,
-    int rowSiZe,
-    int row,
-    int struct_flag,
-    bool return_bool)
+bool terminal_to_nexc_verify(InputForm *form, FILE *export_file, int rowSiZe, int row, int struct_flag, bool return_bool)
 {
     if (form == NULL || export_file == NULL ||
         row < 0 || row >= 26 || rowSiZe < 0) {
@@ -307,9 +301,7 @@ bool terminal_to_nexc_verify(
 
             form->found_i = i;
             form->found_row = row;
-
-            return_bool = true;
-            return return_bool;
+            return true;
                    }
     }
 
