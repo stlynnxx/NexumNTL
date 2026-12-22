@@ -6,11 +6,12 @@
 #include "../SymbolTable/SymbolTable.h"
 #include "SourceGenerator.h"
 #include <stdint.h>
+#include <ctype.h>
 
 //
 static int ph_dynamic_buffer_init(DynamicBuffers *buffer, size_t capacity)
 {
-    buffer->data = malloc(capacity);
+    buffer->data = calloc(capacity, 1);
 
     if (buffer->data == NULL)
         return -1;
@@ -109,10 +110,10 @@ int in_ensure_capacity(InputForm *form, size_t extra, int control)
             return -1;
     }
 
-    if (extra > SIZE_MAX - buffer->length)
+    if (buffer->length == SIZE_MAX || extra > SIZE_MAX - buffer->length - 1)
         return -1;
 
-    size_t needed = buffer->length + extra;
+    size_t needed = buffer->length + extra + 1;
 
     if (needed <= buffer->capacity)
         return 0;
@@ -140,118 +141,7 @@ int in_ensure_capacity(InputForm *form, size_t extra, int control)
 // append_bytes is for appending raw bytes from the given input
 
 int unsigned_char_in_append_bytes(InputForm *form, unsigned char *encoded, size_t x, int control) {
-    switch (control) {
-        case 0:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->memoryKey.data + form->memoryKey.length, encoded, x);
-            form->memoryKey.length += x;
-            break;
-
-        case 1:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->associations.data + form->associations.length, encoded, x);
-            form->associations.length += x;
-            break;
-        case 2:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->associators.data + form->associators.length, encoded, x);
-            form->associators.length += x;
-            break;
-        case 3:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->memoryKeyBuffer.data + form->memoryKeyBuffer.length, encoded, x);
-            form->memoryKeyBuffer.length += x;
-            break;
-        case 4:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->associationBuffer.data + form->associationBuffer.length, encoded, x);
-            form->associationBuffer.length += x;
-            break;
-        case 5:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->associatorBuffer.data + form->associatorBuffer.length, encoded, x);
-            form->associatorBuffer.length += x;
-            break;
-        case 6:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->output_filename.data + form->output_filename.length, encoded, x);
-            form->output_filename.length += x;
-            break;
-        case 7:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->input_filename.data + form->input_filename.length, encoded, x);
-            form->input_filename.length += x;
-            break;
-        case 8:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->output_filepath.data + form->output_filepath.length, encoded, x);
-            form->output_filepath.length += x;
-            break;
-        case 9:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->input_filepath.data + form->input_filepath.length, encoded, x);
-            form->input_filename.length += x;
-            break;
-        case 10:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->terminal_input.data + form->terminal_input.length, encoded, x);
-            form->terminal_input.length += x;
-            break;
-        case 11:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->encoded_memoryKey.data + form->encoded_memoryKey.length, encoded, x);
-            form->encoded_memoryKey.length += x;
-            break;
-        case 12:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->encoded_associations.data + form->encoded_associations.length, encoded, x);
-            form->encoded_associations.length += x;
-            break;
-        case 13:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->encoded_associators.data + form->encoded_associators.length, encoded, x);
-            form->encoded_associators.length += x;
-            break;
-        case 14:
-            if (in_ensure_capacity(&*form, x, control) != 0) {
-                return -1;
-            }
-            memcpy(form->wC.data + form->wC.length, encoded, x);
-            form->wC.length += x;
-            break;
-        default:
-            return -1;
-            break;
-    } // EOS
-    return 0;
+    return in_append_bytes(form, (const char *)encoded, x, control);
 }
 
 //
@@ -291,6 +181,7 @@ int in_append_bytes(InputForm *form, const char *byte,
         memcpy(buffer->data + buffer->length, byte, x);
         buffer->length += x;
     }
+    buffer->data[buffer->length] = '\0';
 
     return 0;
 }
@@ -311,45 +202,15 @@ int in_append_char(InputForm *form, char c, int control) {
     return (in_append_bytes(form, &c, 1, control));
 }
 void SG_line_parse(InputForm *form) {
-    int associator_chk;
-    char *workingChar;
-    for (int i = 0; i < form->associators.length; i++)
-    {
-        *workingChar = form->associators.data[i];
-
-        switch (*workingChar)
-        {
-            case NAMETOKEN:
-                break;
-            case ASSOCIATOR:
-                associator_chk = 1;
-                break;
-            case SEMICOLON:
-                break;
-                // default will handle alphanumerics
-            default:
-                if isalnum(*workingChar) {
-                    if (associator_chk != 1) {
-                        i = form->associators.length;
-                        break;
-                    }
-                    if (associator_chk == 1) {
-                        if (*workingChar == COMMA) {
-                            associator_chk = 0;
-                        }
-                        in_append_string(form, workingChar, sizeof(workingChar), 2);
-                }
-            }
-                else
-                {
-                    if (*workingChar == COMMA)
-                    {
-
-                        break;
-                    }
-                }
-                break;
+    if (!form) return;
+    int associator_chk = 0;
+    form->associatorBuffer.length = 0;
+    for (size_t i = 0; i < form->associators.length; i++) {
+        char workingChar = form->associators.data[i];
+        if (workingChar == ASSOCIATOR) associator_chk = 1;
+        else if (workingChar == COMMA || workingChar == SEMICOLON) associator_chk = 0;
+        else if (associator_chk && isalnum((unsigned char)workingChar)) {
+            if (in_append_char(form, workingChar, associatorBuffer)) return;
         }
     }
-
 }

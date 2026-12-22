@@ -140,14 +140,18 @@ typedef struct {
 typedef struct {
     Row row[26];
 } Table;
-char *valuesMatrix[26][16];
-char *encodedMatrix[26][14];
-int hexMatrix[40][40];
-int countsMatrix[26][14];
-char firsts[40];
-char secondaries[80];
-inline void seed_table(Table *table);
-inline int row_init(Row *row);
-inline int row_set(Row *row, size_t col, const char *value);
-inline int values_append_string(DynamicBuffers *buf, const char *string);
+extern Table valuesMatrix;
+extern Table encodedMatrix;
+int matrix_append(int row, const char *value, const char *code);
+void matrix_checkpoint(size_t before[26]);
+void matrix_rollback(const size_t before[26]);
+void matrix_cleanup(void);
+extern int hexMatrix[40][40];
+extern int countsMatrix[26][14];
+extern char firsts[40];
+extern char secondaries[80];
+void seed_table(Table *table);
+int row_init(Row *row);
+int row_set(Row *row, size_t col, const char *value);
+int values_append_string(DynamicBuffers *buf, const char *string);
 #endif // SymbolTable_H

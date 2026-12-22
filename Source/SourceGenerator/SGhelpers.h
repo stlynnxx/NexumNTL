@@ -12,7 +12,7 @@
 int input_free(InputForm* form);
 InputForm* input_init();
 int in_ensure_capacity(InputForm *form, size_t extra, int control);
-int in_append_bytes(InputForm *form, char *byte, size_t x, int control);
+int in_append_bytes(InputForm *form, const char *byte, size_t x, int control);
 int in_append_string(InputForm *form, const char *string, size_t x, int control);
 int unsigned_char_in_append_string(InputForm  *form, unsigned char *encodedString, size_t x, int control);
 int in_append_char(InputForm *form, char c, int control);

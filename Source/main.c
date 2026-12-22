@@ -12,6 +12,10 @@
 #include "Parser/parserhelpers.h"
 #include "Compressor/compressor.h"
 #include <limits.h>
+#include <unistd.h>
+#include <errno.h>
+#include <sys/stat.h>
+#include "SourceGenerator/SGhelpers.h"
 
 /*
  *Input will be coming in in multiple manners.
@@ -31,300 +35,177 @@
  *  - Morpheme compressing and appending to agentic valuesMatrix
  */
 
-static InputForm* new_input_form() {
+OutType outType;
+
+static InputForm* new_input_form(void) {
     InputForm* input_form = input_init();
     return input_form;
 }
 
 //
-void terminal_to_nexfile(InputForm *form, FILE *export_file, int intype)
+int terminal_to_nexfile(InputForm *form, FILE *export_file, int intype)
 {
     switch (intype) {
         case NEX:
         case NEXC:
-            sgRun(form, export_file, intype, false, intype);
-            break;
-
+            return sgRun(form, export_file, intype, false, TERMINAL_IN);
         default:
             fprintf(stderr, "Invalid output type\n");
-            break;
+            return -1;
     }
 }
 
-FILE* load_vocab_file(char vocab_path) {
-    FILE* vocab_fp = fopen(&vocab_path, "w");
-    return vocab_fp;
+FILE* load_vocab_file(const char *vocab_path) {
+    return vocab_path ? fopen(vocab_path, "r") : NULL;
 }
 
 int run(int agency_opt, const char *morpheme, int *encoded_value, int agent_morpheme_opt, int agent_output_opt, char *output,
     size_t output_capacity, char vocab_file_name[256])
-{     /*
-     * Globals for cleanup:
-     * export_file
-     * form
-     * pbuffers
-     */
-    FILE *in_file;
-    FILE *export_file;
-    int get_filename_return;
-    int comp_return;
-    int matrix_parse_return;
-    bool matrix_chk = false;
-    char letter;
-    size_t mutable_count = 0;
-    size_t export_capacity = 2;
-    char *export_morpheme = malloc(export_capacity);
-    Symbols row;
-    Options options;
-    // Needs cleanup
+{
+    (void)encoded_value; // No integer encoding contract exists in the current interface.
+    FILE *in_file = NULL;
+    FILE *export_file = NULL;
+    FILE *vocab_fp = NULL;
     InputForm *form = new_input_form();
-    // Needs cleanup
     ParserBuffers *pbuffers = pbuffers_init();
-    InType intype;
-    OutType outtype;
-    FILE* vocab_fp;
-    size_t length = strnlen(vocab_file_name, 256);
-    int result = 0;
-    char vocab_path[512];
+    EngramTrie *engram_trie = NULL;
+    EngramStore *store = NULL;
+    int result = -1;
+    int intype = -1;
+    int outtype = -1;
+    char temp_path[PATH_MAX] = {0};
+    size_t matrix_before[26];
+    matrix_checkpoint(matrix_before);
+    if (!form || !pbuffers) goto cleanup;
 
-    if (length >= 256) {
-       perror("Vocab filename size error");
-        return 0;
-    }
-    if (length <= 256) {
-        result = snprintf(vocab_path, sizeof(vocab_path),
-                      "%s/%s", VOCAB_DIR, vocab_file_name);
-    }
-    if (result < 0) {
-        fprintf(stderr, "Path formatting error\n");
-    }
-    else if ((size_t)result >= sizeof(vocab_path)) {
-        fprintf(stderr, "Vocabulary path too long\n");
-    }
-    else {
-        printf("Path: %s\n", vocab_path);
-    }
-
-    switch (agency_opt)
-    {
-        case AGENT: {
-            switch (agent_morpheme_opt)
-            {
-                case RAW_MORP: {
-                    if (!morpheme || !morpheme[0]) {
-                        return -1;
-                    }
-                    if (matrix_chk == false) {
-                        // agent values matrix upload & append
-                        // loads user values matrix into in_file
-                        in_file = file_handler(form, 2);
-                        // append to runtime matrix
-                        matrix_parse_return = matrix_parse(form, in_file);
-                        if (matrix_parse_return != 0) {
-                            perror("Matrix parsing error");
-                            exit(-1);
-                        }
-                        matrix_chk = true;
-                        // preform operations
-                        // clear mutable range (or persist with option to clear?)
-                    }
-                    // Places the raw morpheme into form->wC
-                    // in_append_string(form, morpheme, strlen(morpheme), wC_flag);
-                    letter = (char)toupper((unsigned char)morpheme[0]);
-                    if (row_parse(letter, &row) != 1) {
-                        return -1;
-                    }
-                    size_t rowCapacity = sizeof(valuesMatrix[row]) / sizeof(valuesMatrix[row][0]);
-                    for (size_t i = MUTABLE_START; i < rowCapacity; i++) {
-                        if (valuesMatrix[row][i] != NULL) {
-                            mutable_count++;
-                        }
-                    }
-                    size_t append_idx = MUTABLE_START + mutable_count;
-                    char *copy = strdup(morpheme);
-                    if (copy == NULL) {
-                        return -1;
-                    }
-                    // raw morph lookup and append
-                    // this is for if the morpheme is already present within the mutable range
-                    bool found = false;
-                    size_t found_idx = 0;
-                    for (size_t i = MUTABLE_START; i < append_idx; i++) {
-                        if (strcmp(valuesMatrix[row][i], morpheme) == 0) {
-                            found = true;
-                            found_idx = i;
-                            break;
-                        }
-                    }
-                    size_t needed = strlen(copy) + 1;
-                    // write to memory for python access
-                    if (!output || needed > output_capacity) {
-                        if (found) {
-                            free(copy);
-                        }
-                        return -1;
-                    }
-                    // appending to mutable range
-                    if (!found) {
-                        if (append_idx >= rowCapacity) {
-                            free(copy);
-                            return -1;
-                        }
-                        valuesMatrix[row][append_idx] = copy;
-                        found_idx = append_idx;
-                    }
-                    memcpy(output, copy, needed);
-                    if (found) {
-                        free(copy);
-                    }
-                    return 0;
-                    break;
-                }
-                case MATRIX_OPT: {
-                    if (!morpheme || !encoded_value) {
-                        return -1;
-                    }
-                    // agent values matrix upload & append
-                    // loads user values matrix into in_file
-                    in_file = file_handler(form, 2);
-                    // append to runtime matrix
-                    matrix_parse_return = matrix_parse(form, in_file);
-                    if (matrix_parse_return != 0) {
-                        perror("Matrix parsing error");
-                        exit(-1);
-                    }
-                    matrix_chk = true;
-                    // preform operations
-                    // clear mutable range (or persist with option to clear?)
-                    break;
-                }
-                case AGENT_FILE: {
-                    if (agent_output_opt == NEX) {
-                        outtype = NEX;
-                    }
-                    if (agent_output_opt == NEXC) {
-                        outtype = NEXC;
-                    }
-                    if (agent_output_opt != NEX && agent_output_opt != NEXC) {
-                        perror("Agent output option error");
-                        exit(EXIT_FAILURE);
-                    }
-                    /* Cleanups for this path:
-                             * in_file
-                             * export_form
-                             */
-                    // Appending input filename to input form
-                    get_filename_return = get_filename(form, outtype, INPUT_OPT);
-                    // Here file_handler is scanning the given internal directory
-                    // for the in_file and importing it
-                    if (get_filename_return == 0) {
-                        in_file = fopen(form->input_filename.data, "r");
-                        if (in_file == NULL) {
-                            perror("in_file error");
-                            exit(EXIT_FAILURE);
-                        }
-                    }
-                    if (get_filename_return != 0) {
-                        perror("filename error");
-                        fclose(in_file);
-                        exit(EXIT_FAILURE);
-                    }
-                    // Appending export file to input form
-                    get_filename_return = get_filename(form, outtype, OUTPUT_OPT);
-                    if (get_filename_return == 0) {
-                        export_file = fopen(form->output_filename.data, "w");
-                        if (export_file == NULL) {
-                            perror("export_file error");
-                            fclose(in_file);
-                            exit(EXIT_FAILURE);
-                        }
-                    }
-                    if (get_filename_return != 0) {
-                        perror("filename error");
-                        fclose(in_file);
-                        exit(EXIT_FAILURE);
-                    }
-                    // This chains all the way to the cleanup function
-                    comp_return = comp_from_file_append_bytes(form, pbuffers, in_file,export_file, outtype);
-                    if (comp_return != 0) {
-                        perror("comp_return error");
-                        exit(EXIT_FAILURE);
-                    }
-                    fclose(in_file);
-                    fclose(export_file);
-                    break; // AGENT FILE BREAK
-                }
-                default:
-                    break;
+    // Preserve AGENT_OPT, and the AGENT input enum used by the previous run().
+    if (agency_opt == AGENT_OPT || agency_opt == AGENT) {
+        switch (agent_morpheme_opt) {
+            case RAW_MORP: {
+                if (!morpheme || !*morpheme || !output || strlen(morpheme) >= output_capacity)
+                    goto cleanup;
+                // Load the agent matrix into the runtime matrix first.
+                in_file = file_handler(form, 2);
+                if (!in_file || matrix_parse(form, in_file)) goto cleanup;
+                int row, col;
+                if (morpheme_index(morpheme, &row, &col)) goto cleanup;
+                memcpy(output, valuesMatrix.row[row].cols[col].data, strlen(morpheme) + 1);
+                result = 0;
+                goto cleanup;
             }
-
-
-
-            case ENGRAM_CREATE: {
-                int trie_return;
-
-                // This case handles creating an engram trie from an uploaded .nexc file
-                EngramTrie *engram_trie = engram_trie_init();
-                if (
-                    engram_trie == NULL) {
-                    return -1;
+            case MATRIX_OPT:
+                in_file = file_handler(form, 2);
+                if (!in_file || matrix_parse(form, in_file)) goto cleanup;
+                result = 0;
+                goto cleanup;
+            case AGENT_FILE:
+                intype = FILE_IN;
+                outtype = agent_output_opt;
+                if (outtype != NEXC) {
+                    fprintf(stderr, "File-to-.nex conversion is not implemented.\n");
+                    goto cleanup;
                 }
-
-                vocab_fp = load_vocab_file(*vocab_path);
-
-                unsigned int store_number = (unsigned int)(engram_trie->count + 1);
-
-                // Parse vocab file
-                EngramStore *store = vocab_file_parse(vocab_fp, store_number);
-                if (store == NULL) {
-                    return -1;
-                }
-                trie_return = engram_trie_add_store(engram_trie, store);
-                if (trie_return != 0) {
-                    return -1;
-                }
-                // 
+                if (get_filename(form, outtype, INPUT_OPT) ||
+                    get_filename(form, outtype, OUTPUT_OPT)) goto cleanup;
                 break;
-
-            }
-            break; // AGENT BREAK
+            case ENGRAM_CREATE:
+                agency_opt = ENGRAM_CREATE;
+                break;
+            default:
+                fprintf(stderr, "Invalid agent option.\n");
+                goto cleanup;
         }
-        case HUMAN_OPT:
-        {
-            // Input collection is a placeholder; this will eventually likely be moved to python
-            intype = (InType)read_choice("Enter 0 or 1: ", 0, 1);
-            // output replaces nex_code_flag
-            outtype = (OutType)read_choice("Enter 0 or 1: ", 0, 1);
-            // Setting output filename
-            get_filename_return = get_filename(form, outtype, OUTPUT_OPT);
-            export_file = file_handler(form,1);
-            switch (intype)
-            {
-                case TERMINAL_IN:
-                    // This is where terminal -> nex and terminal -> nexc go
-                    terminal_to_nexfile(form,export_file, intype);
-                    break;
-                case FILE_IN:
-                    /* Cleanups for this path:
-                     * in_file
-                     * export_form
-                     */
-                    // setting input filename
-                    get_filename_return = get_filename(form, outtype, INPUT_OPT);
-                    // Here file_handler is scanning the given internal directory
-                    // for the in_file and importing it
-                    in_file = file_handler(form,0);
-                    // This chains all the way to the cleanup function
-                    comp_from_file_append_bytes(form, pbuffers, in_file,export_file, outtype);
-                    break;
-                default:
-                    break;
-
-            }
-            break;
+    } else if (agency_opt == HUMAN_OPT) {
+        intype = read_choice("Input (0 = terminal, 1 = file): ", 0, 1);
+        outtype = read_choice("Output (0 = .nex, 1 = .nexc): ", 0, 1);
+        if (intype < 0 || outtype < 0) goto cleanup;
+        if (intype == FILE_IN && outtype == NEX) {
+            fprintf(stderr, "File-to-.nex conversion is not implemented.\n");
+            goto cleanup;
         }
-        default:
-            break;
+        if (get_filename(form, outtype, OUTPUT_OPT)) goto cleanup;
+        if (intype == FILE_IN && get_filename(form, outtype, INPUT_OPT)) goto cleanup;
+    } else if (agency_opt != ENGRAM_CREATE) {
+        fprintf(stderr, "Invalid agency option.\n");
+        goto cleanup;
     }
-  return 0;
+
+    if (agency_opt == ENGRAM_CREATE) {
+        if (!vocab_file_name || !output || !output_capacity) goto cleanup;
+        size_t length = strnlen(vocab_file_name, 256);
+        if (!length || length >= 256 || strchr(vocab_file_name, '/') ||
+            strchr(vocab_file_name, '\\')) goto cleanup;
+        bool encoded = length > 5 && strcmp(vocab_file_name + length - 5, ".nexc") == 0;
+        if (!encoded && !(length > 4 && strcmp(vocab_file_name + length - 4, ".nex") == 0))
+            goto cleanup;
+        char vocab_path[PATH_MAX];
+        const char *base = VOCAB_DIR;
+        int n;
+        if (base[0] == '~' && base[1] == '/') {
+            const char *home = getenv("HOME");
+            if (!home) goto cleanup;
+            n = snprintf(vocab_path, sizeof(vocab_path), "%s/%s/%s", home, base + 2, vocab_file_name);
+        } else {
+            n = snprintf(vocab_path, sizeof(vocab_path), "%s/%s", base, vocab_file_name);
+        }
+        if (n < 0 || (size_t)n >= sizeof(vocab_path)) goto cleanup;
+        vocab_fp = load_vocab_file(vocab_path);
+        if (!vocab_fp) goto cleanup;
+
+        // Encoded vocabulary requires the same matrix that encoded it.
+        // The immutable matrix is always available; load the supplied mutable matrix if present.
+        if (encoded) {
+            in_file = file_handler(form, 2);
+            if (in_file && matrix_parse(form, in_file)) goto cleanup;
+        }
+        engram_trie = engram_trie_init();
+        if (!engram_trie) goto cleanup;
+        unsigned int store_number = (unsigned int)(engram_trie->count + 1);
+        store = vocab_file_parse_mode(vocab_fp, store_number, encoded);
+        if (!store || engram_trie_add_store(engram_trie, store)) goto cleanup;
+        store = NULL; // Trie owns the store.
+        result = engram_trie_export(engram_trie, output, output_capacity);
+        goto cleanup;
+    }
+
+    // Human and agent file paths use the same existing compressor.
+    if (intype == FILE_IN) {
+        in_file = file_handler(form, 0);
+        if (!in_file) goto cleanup;
+    }
+
+    // Write to a sibling temporary file; parsing failure must not truncate a
+    // valid previous output. Rename only after the generator succeeds.
+    int n = snprintf(temp_path, sizeof(temp_path), "%s.tmp.XXXXXX", form->output_filepath.data);
+    if (n < 0 || (size_t)n >= sizeof(temp_path)) { temp_path[0] = '\0'; goto cleanup; }
+    int fd = mkstemp(temp_path);
+    if (fd < 0) { temp_path[0] = '\0'; goto cleanup; }
+    export_file = fdopen(fd, "w");
+    if (!export_file) { close(fd); goto cleanup; }
+    int generated;
+    if (intype == TERMINAL_IN) generated = terminal_to_nexfile(form, export_file, outtype);
+    else generated = comp_from_file_append_bytes(form, pbuffers, in_file, export_file, outtype);
+    if (generated != 0 || ferror(export_file)) goto cleanup;
+    int close_result = fclose(export_file);
+    export_file = NULL;
+    if (close_result != 0 || rename(temp_path, form->output_filepath.data) != 0) goto cleanup;
+    temp_path[0] = '\0';
+    result = 0;
+
+cleanup:
+    if (in_file) fclose(in_file);
+    if (vocab_fp) fclose(vocab_fp);
+    if (export_file) fclose(export_file);
+    if (temp_path[0]) unlink(temp_path);
+    engram_store_free(store);
+    engram_trie_free(engram_trie);
+    pbuff_free(pbuffers);
+    input_free(form);
+    if (result != 0) {
+        // Keep successful insertions across calls, but never retain partially
+        // imported terms from a failed operation.
+        matrix_rollback(matrix_before);
+        fprintf(stderr, "NTL operation failed.\n");
+    }
+    return result;
 }

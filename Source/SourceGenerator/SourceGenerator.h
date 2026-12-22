@@ -5,7 +5,7 @@
 #ifndef SOURCEGENERATOR_H
 #define SOURCEGENERATOR_H
 #include "../SymbolTable/SymbolTable.h"
-#include "../Parser/Parser.h"
+typedef struct Export Export;
 #include <stdbool.h>
 
 typedef struct {
@@ -56,9 +56,10 @@ typedef struct {
     size_t length;
 } Morpheme;
 
-inline int format_from_export(FILE *export_file, Export *export, int count, int mem_key_idx);
-inline int nexc(FILE *fp, InputForm *form, Export *exp);
-inline int terminal_inp(FILE* export_file, InputForm *form, int control);
-inline int format(FILE *export_file, InputForm *form, int count);
+int format_from_export(FILE *export_file, Export *export, int count, int mem_key_idx);
+int nexc(FILE *fp, InputForm *form, Export *exp);
+int terminal_inp(FILE* export_file, InputForm *form, int control);
+int format(FILE *export_file, InputForm *form, int count);
 int usrmor_input(FILE *fp, InputForm *form);
+int extract_morpheme(const char *data, size_t data_len, size_t *position, Morpheme *morpheme);
 #endif //SOURCEGENERATOR_H

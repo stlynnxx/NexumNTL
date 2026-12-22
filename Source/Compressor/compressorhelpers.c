@@ -12,6 +12,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <limits.h>
+#include "../SourceGenerator/SGhelpers.h"
 
 /*InputForm* in_init() {
     Input *in = malloc(sizeof(Input));
@@ -28,59 +30,19 @@
     return in;
 }*/
 
-VocabForm* vocab_form_init() {
-    VocabForm *vocab_form = malloc(sizeof(VocabForm));
-
-    vocab_form->parent_morpheme.length = 0;
-    vocab_form->parent_morpheme.capacity = 0;
-    vocab_form->parent_morpheme.data = malloc(8);
-
-    vocab_form->association.length = 0;
-    vocab_form->association.capacity = 0;
-    vocab_form->association.data = malloc(8);
-
-    vocab_form->associator.length = 0;
-    vocab_form->associator.capacity = 0;
-    vocab_form->associator.data = malloc(8);
-
-    vocab_form->memkey_ID.length = 0;
-    vocab_form->memkey_ID.capacity = 0;
-    vocab_form->memkey_ID.data = malloc(8);
-
-    vocab_form->association_ID.length = 0;
-    vocab_form->association_ID.capacity = 0;
-    vocab_form->association_ID.data = malloc(8);
-
-    vocab_form->associator_ID.length = 0;
-    vocab_form->associator_ID.capacity = 0;
-    vocab_form->associator_ID.data = malloc(8);
-
-    return vocab_form;
+VocabForm* vocab_form_init(void) {
+    return calloc(1, sizeof(VocabForm));
 }
 
 int comp_ensure_capacity(InputForm *form, size_t extra) {
-    size_t needed = form->terminalInput.length + extra;
-    if (needed <= form->terminalInput.capacity) {
-        return 0;
-    }
-    size_t capacity = in->terminalInput.capacity ? in->terminalInput.capacity : 16;
-    while (needed > capacity) {
-        capacity *= 2;
-    }
-    char *tmp = realloc(in->terminalInput.data, capacity);
-    if (!tmp)
-        return -1;
-
-    in->terminalInput.data = tmp;
-    in->terminalInput.capacity = capacity;
-    return 0;
+    return in_ensure_capacity(form, extra, terminal_input);
 }
 
 //
 long get_file_size(FILE *in_file) {
-    fseek(in_file, 0, SEEK_END);
+    if (!in_file || fseek(in_file, 0, SEEK_END)) return -1;
     long size = ftell(in_file);
-    fseek(in_file, 0, SEEK_SET); // Reset pointer
+    if (fseek(in_file, 0, SEEK_SET)) return -1;
     return size;
 }
 
@@ -136,7 +98,7 @@ int buffer_append(DynamicBuffers *buffer,
         return -1;
     }
 
-    if (length > SIZE_MAX - buffer->length - 1) {
+    if (buffer->length == SIZE_MAX || length > SIZE_MAX - buffer->length - 1) {
         return -1;
     }
 
@@ -178,7 +140,9 @@ int engram_id_build(EngramStore *store, Engram *engram, VocabForm *vocab_form) {
         return -1;
     }
 
+    if (store->store_id.length == SIZE_MAX || !store->store_id.data) return -1;
     size_t required = store->store_id.length + 1;
+    free(engram->id.data);
     engram->id.data = malloc(required);
     if (engram->id.data == NULL) {
         return -1;
@@ -206,6 +170,7 @@ int engram_id_build(EngramStore *store, Engram *engram, VocabForm *vocab_form) {
 
     // Expanding for Branch ID
     size_t branch_length = (size_t)result;
+    if (engram->id.length == SIZE_MAX || branch_length > SIZE_MAX - engram->id.length - 1) return -1;
     required = engram->id.length + branch_length + 1;
     char *temp = realloc(engram->id.data, required);
     if (temp == NULL) {
@@ -240,11 +205,11 @@ int engram_build(EngramStore *store, VocabForm *vocab_form) {
     }
 
     // Memory key population
-    engram_append(vocab_form->parent_morpheme.data,engram,Engram_Memkey);
+    if (engram_append(vocab_form->parent_morpheme.data,engram,Engram_Memkey)) return -1;
     // Association population
-    engram_append(vocab_form->association.data,engram,Engram_Association);
+    if (engram_append(vocab_form->association.data,engram,Engram_Association)) return -1;
     // Associator population
-    engram_append(vocab_form->associator.data,engram,Engram_Associator);
+    if (engram_append(vocab_form->associator.data,engram,Engram_Associator)) return -1;
     // Identifier construction
     if (engram_id_build(store, engram, vocab_form) != 0) {
         return -1;
@@ -312,532 +277,222 @@ const char *generate_ID(VocabForm *vocab_form, int control) {
 }
 
 int vocab_form_free(VocabForm *vocab_form) {
+    if (!vocab_form) return -1;
     free(vocab_form->parent_morpheme.data);
     free(vocab_form->association.data);
     free(vocab_form->associator.data);
+    free(vocab_form->memkey_ID.data);
+    free(vocab_form->association_ID.data);
+    free(vocab_form->associator_ID.data);
     free(vocab_form);
     return 0;
 }
 
-EngramStore *vocab_file_parse(FILE *vocab_file,unsigned int store_number) {
-
-    Row row = {0};
-    row_init(&row);
-
+EngramStore *vocab_file_parse_mode(FILE *vocab_file,unsigned int store_number, bool encoded) {
+    if (!vocab_file) return NULL;
+    size_t matrix_before[26];
+    matrix_checkpoint(matrix_before);
     VocabForm *vocab_form = vocab_form_init();
-    if (vocab_form == NULL) {
-        fprintf(stderr, "Failed to initialize vocabulary form.\n");
-        return NULL;
-    }
-
-
-    int open_brace_check_one = FALSE;
-    int open_brace_check_two = FALSE;
-    int semicolon_check = FALSE;
-    int memkey_check = FALSE;
-    int colon_check = FALSE;
-    int association_check = FALSE;
-    int bank_enter_check = FALSE;
-    int associator_count = 0;
-    int association_count = 0;
-    int associator_check = FALSE;
-    int name_token_check_one = FALSE;
-    int name_token_check_two = FALSE;
-    int comma_check = FALSE;
-    int close_brace_check = FALSE;
-    int line_complpete = FALSE;
-    int workingChar;
-
-    size_t association_start = 0;
-    size_t associator_start = 0;
-
-
+    InputForm *form = input_init();
+    ParserBuffers *pbuffers = pbuffers_init();
+    Export *export = export_form_init();
     EngramStore *engram_store = engram_store_init(store_number);
+    if (!vocab_form || !form || !pbuffers || !export || !engram_store) goto failure;
 
-    if (engram_store == NULL) {
-        vocab_form_free(vocab_form);
-        return NULL;
+    int workingChar;
+    while ((workingChar = fgetc(vocab_file)) != EOF) {
+        if (!pbuffers->line.length && isspace((unsigned char)workingChar)) continue;
+        if (pbuff_append_char(pbuffers, (char)workingChar, 3)) goto failure;
+        if (workingChar != SEMICOLON) continue;
+
+        if (line_parse_mode(export, pbuffers, form, NULL, encoded) != 0) goto failure;
+        vocab_form_reset(vocab_form);
+        if (vocab_append_bytes(vocab_form, form->memoryKey.data, form->memoryKey.length, Engram_Memkey) ||
+            vocab_append_bytes(vocab_form, form->associations.data, form->associations.length, Engram_Association) ||
+            vocab_append_bytes(vocab_form, form->associators.data, form->associators.length, Engram_Associator) ||
+            vocab_append_bytes(vocab_form, form->encoded_memoryKey.data, form->encoded_memoryKey.length, Engram_memkeyID) ||
+            vocab_append_bytes(vocab_form, form->encoded_associations.data, form->encoded_associations.length, Engram_associationID) ||
+            vocab_append_bytes(vocab_form, form->encoded_associators.data, form->encoded_associators.length, Engram_associatorID) ||
+            engram_build(engram_store, vocab_form)) goto failure;
+
+        if (engram_store->branch_number == UINT_MAX) goto failure;
+        engram_store->branch_number++;
+        buffer_reset(&pbuffers->line);
     }
-
-    while ((workingChar = fgetc(vocab_file)) != EOF)
-    {
-        switch (workingChar) {
-            case OPENBRACE:
-                open_brace_check_one = TRUE;
-
-                if (colon_check == TRUE) {
-                    open_brace_check_two = TRUE;
-                    colon_check = UNSET;
-                }
-                break;
-
-            case NAMETOKEN:
-                if (open_brace_check_one == TRUE) {
-                    name_token_check_one = TRUE;
-                }
-
-                if (memkey_check == TRUE) {
-                    // Generate ID for completed memory key
-                    const char *id = generate_ID(
-                        vocab_form,
-                        Engram_Memkey
-                    );
-
-                    if (id == NULL) {
-                        fprintf(stderr,
-                            "Memory key ID generation failed.\n");
-                    }
-                    else if (vocab_append_string(
-                        vocab_form,
-                        id,
-                        Engram_memkeyID
-                    ) != 0) {
-                        fprintf(stderr,
-                            "Memory key ID append failed.\n");
-                    }
-
-                    name_token_check_two = TRUE;
-                    name_token_check_one = UNSET;
-
-                    if (vocab_append_string(
-                        vocab_form,
-                        ",",
-                        Engram_Association
-                    ) != 0) {
-                        fprintf(stderr,
-                            "Failed to append association.\n");
-                    }
-
-                    memkey_check = UNSET;
-                    open_brace_check_one = UNSET;
-                }
-                else if (associator_check == TRUE) {
-                    // Generate ID for completed associator
-                    if (vocab_form->associator.length >
-                        associator_start) {
-
-                        const char *id = valuesSearch(
-                            vocab_form->associator.data +
-                            associator_start
-                        );
-
-                        if (id == NULL) {
-                            fprintf(stderr,
-                                "Associator ID generation failed.\n");
-                        }
-                        else if (vocab_append_string(
-                            vocab_form,
-                            id,
-                            Engram_associatorID
-                        ) != 0) {
-                            fprintf(stderr,
-                                "Associator ID append failed.\n");
-                        }
-
-                        associator_check = UNSET;
-                    }
-                }
-                else if (association_check == TRUE) {
-                    // Generate ID for completed association
-                    if (vocab_form->association.length >
-                        association_start) {
-
-                        const char *id = valuesSearch(
-                            vocab_form->association.data +
-                            association_start
-                        );
-
-                        if (id == NULL) {
-                            fprintf(stderr,
-                                "Association ID generation failed.\n");
-                        }
-                        else if (vocab_append_string(
-                            vocab_form,
-                            id,
-                            Engram_associationID
-                        ) != 0) {
-                            fprintf(stderr,
-                                "Association ID append failed.\n");
-                        }
-                    }
-
-                    association_check = UNSET;
-                }
-                else if (comma_check == TRUE ||
-                         open_brace_check_two == TRUE) {
-
-                    // Record beginning of individual association
-                    association_start =
-                        vocab_form->association.length;
-
-                    association_check = TRUE;
-                    comma_check = UNSET;
-                }
-                break;
-
-            case COLON:
-                colon_check = TRUE;
-                break;
-
-            case ASSOCIATOR:
-                if (comma_check == TRUE ||
-                    open_brace_check_one == TRUE) {
-
-                    // Record beginning of individual associator
-                    associator_start =
-                        vocab_form->associator.length;
-
-                    associator_check = TRUE;
-                    associator_count++;
-                    comma_check = UNSET;
-                }
-                break;
-
-            case SEMICOLON:
-                if (close_brace_check == TRUE) {
-                    semicolon_check = TRUE;
-                }
-
-                if (engram_build(
-                    engram_store,
-                    vocab_form
-                ) != 0) {
-                    fprintf(stderr,
-                        "Engram construction failed.\n");
-                    // Handle failure
-                }
-
-                // Reset VocabForm and parser state
-                vocab_form_reset(vocab_form);
-
-                open_brace_check_one = FALSE;
-                open_brace_check_two = FALSE;
-                semicolon_check = FALSE;
-                memkey_check = FALSE;
-                colon_check = FALSE;
-                association_check = FALSE;
-                bank_enter_check = FALSE;
-                associator_check = FALSE;
-                name_token_check_one = FALSE;
-                name_token_check_two = FALSE;
-                comma_check = FALSE;
-                close_brace_check = FALSE;
-                line_complpete = FALSE;
-
-                associator_count = 0;
-                association_count = 0;
-                association_start = 0;
-                associator_start = 0;
-
-                break;
-                break;
-
-            case COMMA:
-                comma_check = TRUE;
-
-                if (association_check == TRUE) {
-                    if (vocab_append_string(
-                        vocab_form,
-                        ",",
-                        Engram_Association
-                    ) != 0) {
-                        fprintf(stderr,
-                            "Failed to append association.\n");
-                    }
-
-                    if (associator_check == UNSET ||
-                        associator_check == FALSE) {
-                        association_check = FALSE;
-                    }
-                }
-
-                association_check = UNSET;
-                associator_check = UNSET;
-                break;
-
-            case CLOSEBRACE:
-                close_brace_check = TRUE;
-
-                if (open_brace_check_two == TRUE) {
-                    open_brace_check_two = FALSE;
-                }
-
-                comma_check = UNSET;
-                break;
-
-            default:
-                if (isalnum((unsigned char)workingChar)) {
-                    if (name_token_check_one == TRUE &&
-                        (name_token_check_two == UNSET ||
-                         name_token_check_two == FALSE)) {
-                        memkey_check = TRUE;
-                    }
-
-                    char character[2] = {
-                        (char)workingChar,
-                        '\0'
-                    };
-
-                    // Associator
-                    if (associator_check == TRUE) {
-                        if (vocab_append_string(
-                            vocab_form,
-                            character,
-                            Engram_Associator
-                        ) != 0) {
-                            fprintf(stderr,
-                                "Failed to append associator.\n");
-                        }
-                    }
-
-                    // Association
-                    else if (association_check == TRUE) {
-                        if (vocab_append_string(
-                            vocab_form,
-                            character,
-                            Engram_Association
-                        ) != 0) {
-                            fprintf(stderr,
-                                "Failed to append association.\n");
-                        }
-                    }
-
-                    // Memkey
-                    else if (name_token_check_one == TRUE) {
-                        if (vocab_append_string(
-                            vocab_form,
-                            character,
-                            Engram_Memkey
-                        ) != 0) {
-                            fprintf(stderr,
-                                "Failed to append association.\n");
-                        }
-                    }
-                }
-                break;
-        } // End of switch
-    } // End of while
+    if (ferror(vocab_file) || pbuffers->line.length) goto failure;
     vocab_form_free(vocab_form);
+    input_free(form);
+    pbuff_free(pbuffers);
+    export_form_free(export);
     return engram_store;
+
+failure:
+    fprintf(stderr, "Vocabulary file parsing failed.\n");
+    vocab_form_free(vocab_form);
+    input_free(form);
+    pbuff_free(pbuffers);
+    export_form_free(export);
+    engram_store_free(engram_store);
+    matrix_rollback(matrix_before);
+    return NULL;
 }
 
 //
-void line_parse(Export *export, ParserBuffers *pbuffers, InputForm *form, FILE *export_file)
-{
-    int control = 0;
-    char workingChar;
-
-    bool open_brace_check = UNSET;
-    bool open_brace_check_two = UNSET;
-    bool semicolon_check = UNSET;
-    bool association_check = UNSET;
-    int association_count = 0;
-    bool associator_check = UNSET;
-    bool name_token_one_check = UNSET;
-    bool name_token_two_check = UNSET;
-    bool comma_check = UNSET;
-    bool close_brace_check = UNSET;
-
-    for (int i = 0; i < pbuffers->line.length; i++)
-    {
-        workingChar = pbuffers->line.data[i];
-
-        switch (workingChar)
-        {
-            case OPENBRACE:
-                open_brace_check = TRUE;
-                control = 0;
-
-                if (semicolon_check == TRUE)
-                {
-                    open_brace_check_two = TRUE;
-                    control = 1;
-                }
-
-                in_append_bytes(form, &workingChar, sizeof(workingChar), control);
-                break;
-
-            case NAMETOKEN:
-                if (name_token_one_check == FALSE && open_brace_check == FALSE)
-                {
-                    name_token_one_check = TRUE;
-                    control = 0;
-                }
-
-                if (name_token_one_check == TRUE &&
-                    name_token_two_check == FALSE &&
-                    open_brace_check == TRUE)
-                {
-                    name_token_two_check = TRUE;
-                    control = 0;
-                }
-
-                if (name_token_one_check == TRUE &&
-                    name_token_two_check == TRUE &&
-                    semicolon_check == TRUE)
-                {
-                    name_token_two_check = FALSE;
-                    control = 1;
-                }
-
-                if (comma_check == TRUE && associator_check == TRUE)
-                {
-                    associator_check = FALSE;
-                    control = 1;
-                }
-
-                in_append_bytes(form, &workingChar, sizeof(workingChar), control);
-                break;
-
-            case ASSOCIATOR:
-                associator_check = TRUE;
-                association_count++;
-                control = 2;
-
-                in_append_bytes(form, &workingChar, sizeof(workingChar), control);
-                break;
-
-            case SEMICOLON:
-                semicolon_check = TRUE;
-
-                in_append_bytes(form, &workingChar, sizeof(workingChar), control);
-                break;
-
-            case COMMA:
-                if (name_token_one_check == TRUE &&
-                    name_token_two_check == TRUE &&
-                    open_brace_check_two == TRUE)
-                {
-                    comma_check = TRUE;
-                }
-
-                in_append_bytes(form, &workingChar, sizeof(workingChar), control);
-                break;
-
-            case CLOSEBRACE:
-                close_brace_check = TRUE;
-
-                in_append_bytes(form, &workingChar, sizeof(workingChar), control);
-                break;
-
-            default:
-                if (isalnum((unsigned char)workingChar))
-                {
-                    if (semicolon_check == TRUE)
-                    {
-                        association_check = TRUE;
-                        association_count++;
-                    }
-
-                    in_append_bytes(form, &workingChar, sizeof(workingChar), control);
-                }
-
-                if (!isalnum((unsigned char)workingChar) &&
-                    association_check == TRUE)
-                {
-                    name_token_two_check = TRUE;
-                }
-
-                break;
-        }
-    }
-
-    export->assocCount = form->assocCount + association_count;
+EngramStore *vocab_file_parse(FILE *vocab_file,unsigned int store_number) {
+    return vocab_file_parse_mode(vocab_file, store_number, false);
 }
 
-void input_form_line_parse(InputForm *form, FILE* export_file) {
-    int control;
-    char *workingChar;
-    bool open_brace_check = false;
-    bool open_brace_check_two = false;
-    bool semicolon_check = false;
-    bool association_check = false;
-    int association_count = 0;
-    bool associator_check = false;
-    int associator_count = 0;
-    bool name_token_one_check = false;
-    bool name_token_two_check = false;
-    bool comma_check = false;
-    bool close_brace_check = false;
+/* Parse one complete record. With no Export, collect raw terms for matrix loading.
+ * With an Export, match and encode each completed term before formatting. */
+int line_parse_mode(Export *export, ParserBuffers *pbuffers, InputForm *form, FILE *export_file, bool encoded)
+{
+    if (!pbuffers || !form || !pbuffers->line.data) return -1;
+    size_t matrix_before[26];
+    matrix_checkpoint(matrix_before);
+    const char *line = pbuffers->line.data;
+    size_t n = pbuffers->line.length;
+    size_t i = 0;
+    int control = memoryKey;
+    bool first = true;
+    bool quoted = true;
 
-    for (int i = 0; i < pbuffers->line.length; i++)
-    {
-        *workingChar = pbuffers->line.data[i];
+    buffer_reset(&form->memoryKey);
+    buffer_reset(&form->associations);
+    buffer_reset(&form->associators);
+    buffer_reset(&form->encoded_memoryKey);
+    buffer_reset(&form->encoded_associations);
+    buffer_reset(&form->encoded_associators);
+    form->assocCount = 0;
+    if (export) {
+        buffer_reset(&export->memKey);
+        buffer_reset(&export->association);
+        buffer_reset(&export->associators);
+        buffer_reset(&export->encodedMorpheme);
+        export->assocCount = 0;
+    }
 
-        switch (*workingChar) {
-            case OPENBRACE:
-                open_brace_check = false;
-                control = 0;
-                if (semicolon_check == true && open_brace_check == true) {
-                    open_brace_check_two = 1;
-                    control = 1;
+    // Whitespace is permitted only between tokens; quoted terms are nonempty.
+    while (i < n && isspace((unsigned char)line[i])) i++;
+    if (i == n || line[i++] != OPENBRACE) goto malformed;
+
+    for (;;) {
+        while (i < n && isspace((unsigned char)line[i])) i++;
+        if (i == n) goto malformed;
+        if (control != memoryKey) {
+            if (line[i] == CLOSEBRACE && first) break;
+            control = line[i] == ASSOCIATOR ? associators : associations;
+            if (control == associators) i++;
+        }
+        quoted = i < n && line[i] == NAMETOKEN;
+        if (quoted) i++;
+        else if (control != associators) goto malformed;
+
+        size_t start = i;
+        while (i < n && (isalnum((unsigned char)line[i]) || line[i] == '_')) i++;
+        if (i == start || !isalpha((unsigned char)line[start])) goto malformed;
+        size_t length = i - start;
+        const char *term = line + start;
+        if (encoded) {
+            int row = line[start] - 'A';
+            if (row < 0 || row >= 26) goto malformed;
+            const char *decoded = NULL;
+            for (size_t col = 0; col < valuesMatrix.row[row].count; col++) {
+                const char *code = encodedMatrix.row[row].cols[col].data;
+                if (valuesMatrix.row[row].cols[col].data && code && strlen(code) == length && memcmp(code, term, length) == 0) {
+                    decoded = valuesMatrix.row[row].cols[col].data;
+                    break;
                 }
-                in_append_bytes(form, workingChar, sizeof(*workingChar), control);
-                break;
-            case NAMETOKEN:
-                if (name_token_one_check && name_token_two_check == false && open_brace_check == true) {
-                    name_token_one_check = true;
-                    control = 0;
-                }
-                if (name_token_one_check == true && name_token_two_check == false && open_brace_check == true) {
-                    name_token_two_check = true;
-                    control = 0;
-                }
-                if (name_token_one_check == true && name_token_two_check == true && semicolon_check == true) {
-                    name_token_two_check = false;
-                    control = 1;
-                }
-                if (comma_check == true && associator_check == true) {
-                    associator_check = false;
-                    control = 1;
-                }
-                in_append_bytes(form, workingChar, sizeof(*workingChar), control);
-                break;
-            case ASSOCIATOR:
-                associator_check = true;
-                if (associator_check == true) {
-                    association_count++;
-                    control = 2;
-                }
-                in_append_bytes(form, workingChar, sizeof(*workingChar), control);
-                break;
-            case SEMICOLON:
-                semicolon_check = true;
-                in_append_bytes(form, workingChar, sizeof(*workingChar), control);
-                break;
-            case COMMA:
-                if (name_token_one_check && name_token_two_check == true && open_brace_check_two == true) {
-                    comma_check = true;
-                }
-                in_append_bytes(form, workingChar, sizeof(*workingChar), control);
-                break;
-            case CLOSEBRACE:
-                close_brace_check = true;
-                in_append_bytes(form, workingChar, sizeof(*workingChar), control);
-                break;
-                // default will handle alphanumerics
-            default:
-                while (isalnum(workingChar)) {
-                if (semicolon_check) {
-                    association_check = true;
-                    association_count++;
-                }
-                in_append_string(form,workingChar,sizeof(workingChar),control);
             }
-                if (!isalnum(workingChar) && association_check == true) {
-                    name_token_two_check = true;
+            if (!decoded) {
+                fprintf(stderr, "Encoded morpheme is not present in the loaded matrix.\n");
+                goto malformed;
+            }
+            term = decoded;
+            length = strlen(decoded);
+        }
+        if (quoted && (i == n || line[i++] != NAMETOKEN)) goto malformed;
+
+        DynamicBuffers *raw = control == memoryKey ? &form->memoryKey :
+                              control == associations ? &form->associations : &form->associators;
+        if (raw->length && in_append_char(form, COMMA, control)) goto malformed;
+        if (in_append_bytes(form, term, length, control)) goto malformed;
+
+        if (export) {
+            buffer_reset(&pbuffers->Buffers);
+            buffer_reset(&export->encodedMorpheme);
+            if (pbuff_append_bytes(pbuffers, (char *)term, length, 2) ||
+                !match(export, form, export_file, control, pbuffers)) goto malformed;
+            DynamicBuffers *code = &export->encodedMorpheme;
+            if (!code->length) goto malformed;
+            if (control == memoryKey) {
+                if (infile_to_nexc_exp_append_bytes(export, (unsigned char *)code->data, code->length, 0) ||
+                    in_append_bytes(form, code->data, code->length, encodedMemoryKey)) goto malformed;
+            } else {
+                if (!first && infile_to_nexc_exp_append_bytes(export, (unsigned char *)",", 1, 1)) goto malformed;
+                if (control == associators) {
+                    if (form->encoded_associators.length &&
+                        in_append_char(form, ASSOCIATOR, encodedAssociators)) goto malformed;
+                    if (in_append_bytes(form, code->data, code->length, encodedAssociators) ||
+                        infile_to_nexc_exp_append_bytes(export, (unsigned char *)"@", 1, 1) ||
+                        infile_to_nexc_exp_append_bytes(export, (unsigned char *)code->data, code->length, 2)) goto malformed;
+                } else {
+                    if (in_append_bytes(form, code->data, code->length, encodedAssociations) ||
+                        infile_to_nexc_exp_append_bytes(export, (unsigned char *)"'", 1, 1)) goto malformed;
                 }
-                export->assocCount = form->assocCount + association_count;
-                break;
+                if (infile_to_nexc_exp_append_bytes(export, (unsigned char *)code->data, code->length, 1)) goto malformed;
+                if (control == associations &&
+                    infile_to_nexc_exp_append_bytes(export, (unsigned char *)"'", 1, 1)) goto malformed;
+            }
+        }
+
+        while (i < n && isspace((unsigned char)line[i])) i++;
+        if (control == memoryKey) {
+            if (i == n || line[i++] != COLON) goto malformed;
+            while (i < n && isspace((unsigned char)line[i])) i++;
+            if (i == n || line[i++] != OPENBRACE) goto malformed;
+            control = associations;
+        } else {
+            if (form->assocCount == INT_MAX) goto malformed;
+            form->assocCount++;
+            first = false;
+            if (i < n && line[i] == CLOSEBRACE) break;
+            if (i == n || line[i++] != COMMA) goto malformed;
         }
     }
+
+    if (i == n || line[i++] != CLOSEBRACE) goto malformed;
+    while (i < n && isspace((unsigned char)line[i])) i++;
+    if (i == n || line[i++] != CLOSEBRACE) goto malformed;
+    while (i < n && isspace((unsigned char)line[i])) i++;
+    if (i == n || line[i++] != SEMICOLON) goto malformed;
+    while (i < n && isspace((unsigned char)line[i])) i++;
+    if (i != n) goto malformed;
+    if (export) export->assocCount = form->assocCount;
+    return 0;
+
+malformed:
+    matrix_rollback(matrix_before);
+    fprintf(stderr, "Invalid NTL record or unencodable morpheme at byte %zu.\n", i);
+    return -1;
+}
+
+int line_parse(Export *export, ParserBuffers *pbuffers, InputForm *form, FILE *export_file) {
+    return line_parse_mode(export, pbuffers, form, export_file, false);
+}
+
+void input_form_line_parse(InputForm *form, FILE *export_file) {
+    if (!form) return;
+    ParserBuffers *pbuffers = pbuffers_init();
+    if (!pbuffers) return;
+    if (pbuff_append_bytes(pbuffers, form->wC.data, form->wC.length, 3) == 0)
+        (void)line_parse(NULL, pbuffers, form, export_file);
+    pbuff_free(pbuffers);
 }
 
 //
 int pbuffer_line_clear(ParserBuffers *pbuffers) {
-    if (!pbuffers->line.length || !pbuffers->line.data) {return -1;}
-    pbuffers->line.length = 0;
-    pbuffers->line.data = 0;
+    if (!pbuffers) return -1;
+    buffer_reset(&pbuffers->line);
     return 0;
 }
 
@@ -848,46 +503,37 @@ int pbuffer_line_clear(ParserBuffers *pbuffers) {
 
 
 FILE* init_export(InputForm *form) {
-    FILE *export_file = fopen(form->output_filename.data, "w");
+    return form && form->output_filename.length ? fopen(form->output_filename.data, "w") : NULL;
 }
 
 //
 int append_file_to_buffers(Export* export,FILE* in_file,FILE* export_file,ParserBuffers *pbuffers,InputForm *form,size_t file_size) {
+    (void)file_size;
+    if (!export || !in_file || !export_file || !pbuffers || !form) return -1;
     int workingChar;
     while ((workingChar = fgetc(in_file)) != EOF) {
-        // Append character to parser buffer
-        pbuff_append_char(pbuffers, (char)workingChar, 3);
-        // Parse after appending the semicolon
+        if (!pbuffers->line.length && isspace((unsigned char)workingChar)) continue;
+        if (pbuff_append_char(pbuffers, (char)workingChar, 3)) return -1;
         if (workingChar == SEMICOLON) {
-            line_parse(export, pbuffers, form, export_file);
+            if (line_parse(export, pbuffers, form, export_file) ||
+                send_to_generator(export, export_file) < 0) return -1;
             pbuffer_line_clear(pbuffers);
         }
     }
-    return 0;
+    return ferror(in_file) || pbuffers->line.length ? -1 : 0;
 }
 
 //
 int comp_open_file(InputForm *form,FILE* in_file,FILE* export_file,ParserBuffers *pbuffers, int output) {
-    int rturn;
-
-    if (!in_file) {
-        perror("comp_open_file error");
-        return -1;
-    }
-    size_t file_size = get_file_size(in_file);
+    if (!form || !in_file || !export_file || !pbuffers || output != 1) return -1;
     Export *export_form = export_form_init();
-
-    // calls line parse and appends file contents to pbuffers
-    rturn = append_file_to_buffers(export_form, in_file, export_file, pbuffers, form, file_size);
-    if (rturn != 0) {
-        return -1;
-    }
-    // match, verify, encode, and appending to export_form
-    export_form = match(export_form,form,export_file,output,pbuffers);
-    // sending export and export file to the source generator
-    send_to_generator(export_form,export_file);
-    in_file_to_nexc_cleanup(in_file,export_form,form);
-    return 0;
+    if (!export_form) return -1;
+    size_t matrix_before[26];
+    matrix_checkpoint(matrix_before);
+    int result = append_file_to_buffers(export_form, in_file, export_file, pbuffers, form, 0);
+    if (result != 0) matrix_rollback(matrix_before);
+    export_form_free(export_form);
+    return result;
 }
 
 //
@@ -901,72 +547,25 @@ int comp_from_file_append_bytes(InputForm *form,ParserBuffers *pbuffers, FILE* i
     return 0;
 }
 // append_bytes is for appending raw bytes from the given input
-int comp_append_bytes(Unencoded *unencoded, Input *in) {
-    size_t x = in->terminalInput.length;
-    if (vocab_ensure_capacity(in, x) != 0) {
-        return -1; // failure
-    }
-    memcpy(unencoded->morpheme.data+ unencoded->morpheme.length, in->terminalInput.data, x);
-    in->terminalInput.length += x;
-    return 0;
+int comp_append_bytes(Unencoded *unencoded, InputForm *in) {
+    if (!unencoded || !in) return -1;
+    return usr_append_bytes(unencoded, in->terminal_input.data, in->terminal_input.length);
 }
 
-int values_append_string(Unencoded *unencoded, Input *in) {
-    return (comp_append_bytes(unencoded, in));
-}
+/* The active entry point is comp_append_bytes; values_append_string
+ * belongs to SymbolTable. */
 
 
-int explore_dir(const char* dir_path, const char* extension,
-                      char*** results, int* count) {
-    DIR* dir = opendir(dir_path);
-    if (!dir) {
-        perror("opendir");
-        return -1;
-    }
-
-    *results = NULL;
-    *count = 0;
-    int capacity = 0;
-
-    struct dirent* entry;
-    while ((entry = readdir(dir)) != NULL) {
-        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
-            continue;
-
-        size_t len = strlen(entry->d_name);
-        size_t ext_len = strlen(extension);
-
-        if (len > ext_len &&
-            strcmp(entry->d_name + len - ext_len, extension) == 0) {
-
-            // Grow array if needed
-            if (*count >= capacity) {
-                capacity = capacity ? capacity * 2 : 8;
-                char** temp = realloc(*results, capacity * sizeof(char*));
-                if (!temp) {
-                    closedir(dir);
-                    return -1;
-                }
-                *results = temp;
-            }
-
-            (*results)[*count] = strdup(entry->d_name);
-            (*count)++;
-            }
-    }
-
-    closedir(dir);
-    return *count;
+int explore_dir(const char* dir_path, const char* extension, char*** results, int* count) {
+    if (!results || !count) return -1;
+    FileList list = {0};
+    int result = scan_directory(dir_path, extension, &list);
+    *results = list.entries;
+    *count = list.count;
+    return result;
 }
 
 
-int vocab_form_free(VocabForm *vocab_form) {
-    free(vocab_form->parent_morpheme.data);
-    free(vocab_form->association.data);
-    free(vocab_form->associator.data);
-    free(vocab_form);
-    return 0;
-}
 
 int vocab_ensure_capacity(VocabForm *vocab_form,size_t extra, int control_flag) {
 
@@ -1097,6 +696,6 @@ int vocab_append_bytes(VocabForm *vocab_form, const void *bytes, size_t length, 
     return 0;
 }
 
-int vocab_append_string(VocabForm *vocab_form, char *string, int control_flag) {
-    return (vocab_append_bytes(vocab_form, string, strlen(string), control_flag));
+int vocab_append_string(VocabForm *vocab_form, const char *string, int control_flag) {
+    return string ? vocab_append_bytes(vocab_form, string, strlen(string), control_flag) : -1;
 }

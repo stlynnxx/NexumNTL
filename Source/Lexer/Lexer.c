@@ -5,7 +5,10 @@
 #include "Lexer.h"
 #include "lexerhelpers.h"
 #include "../Parser/Parser.h"
+#include "../Parser/parserhelpers.h"
+#include "../Compressor/compressorhelpers.h"
 #include <ctype.h>
+#include <limits.h>
 
 #include "../SymbolTable/SymbolTable.h"
 #include <stdio.h>
@@ -13,6 +16,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <limits.h>
 
 // Macros
 #define MAX_ASSOC 200
@@ -23,19 +27,13 @@
 
 // This is for loading the nexfile from storage
 int loadNexFile(FILE *fp, MemoryFileLoad *load) {
-    int returned;
-    fseek(fp, 0, SEEK_END);
-    long size = ftell(fp);
-    rewind(fp);
-
-   fread(&load->mainArray, sizeof(load->mainArray), 1, fp);
-   returned = in_ensure_capacity(&load->mainArray, size);
-    if (returned == -1) {
-        return -1;
+    if (!fp || !load) return -1;
+    load->mainArray.length = 0;
+    int ch;
+    while ((ch = fgetc(fp)) != EOF) {
+        if (lex_append_char(&load->mainArray, (char)ch)) return -1;
     }
-   load->mainArray.data[load->mainArray.length] = '\0';
-   free(load->mainArray.data);
-    return 1;
+    return ferror(fp) ? -1 : 1;
 }
 
 // Checking wC for debugging
@@ -43,69 +41,20 @@ void wCCheck(char wC, char location[30]) {
     printf("wC Check %s: %c\n", location, wC);
 }
 char setr(MemoryFileLoad *load, char wC, int index) {
-    wC = load->mainArray.data[index];
-    /*append_char(&load->mainArray, wC);
-    free(load->mainArray.Data);*/
-    return wC;
+    (void)wC;
+    if (!load || index < 0 || (size_t)index >= load->mainArray.length) return '\0';
+    return load->mainArray.data[index];
 }
 // The associatons loop
-void associations(char wC, MemoryFileLoad *split, Organizer *organizer,int incrementIdx)
-{
-    // Whenever associations is called initally wC will be on
-    // the first association's opening name token
-
-    bool nameTokenOne = false;
-    bool nameTokenTwo = false;
-     int workingAssocationsIdx = 0;
-    bool repeatBool = true;
-    printf("Tracker check line 83: %d\n", organizer->tracker);
-    while (repeatBool == true) {
-        if (wC) {
-            if (nameTokenOne != true)
-            {
-                nameTokenOne = true;
-                incrementIdx++;
-                wC = setr(split,wC, incrementIdx);
-                printf("Tracker check 001: %d\n", organizer->tracker);
-
-            }
-            if ((nameTokenOne == true) && (nameTokenTwo == true))
-            {
-                repeatBool = false;
-
-            }
-            nameTokenTwo = true;
-            repeatBool = false;
-        }
-        else
-        {
-            if (isalpha(wC)) {
-                while (isalpha(wC)) {
-                    in_append_char(&organizer->associations, wC);
-                    printf("Tracker check 118: %d\n", organizer->tracker);
-                    incrementIdx++;
-                    wC = setr(split,wC, incrementIdx);
-                    printf("Tracker Check line 120: %d\n", organizer->tracker);
-                    workingAssocationsIdx++;
-                }
-            }
-            if (isalnum(wC))
-            {
-                in_append_char(&organizer->associations, wC);
-                printf("Tracker check 126: %d\n", organizer->tracker);
-                incrementIdx++;
-                wC = setr(split,wC, incrementIdx);
-                printf("Tracker check 128: %d\n", organizer->tracker);
-                // wCCheck(wC, "isalnum"); // Should be 1 in test input
-                incrementIdx++;
-                wC = setr(split,wC, incrementIdx); // Should place wC on nametoken in test input
-                workingAssocationsIdx++;
-            }
-            nameTokenTwo = true;
-
-        }
-
-    } // While loop closing brace
+void lex_associations(char wC, MemoryFileLoad *split, Organizer *organizer,int incrementIdx) {
+    if (!split || !organizer || incrementIdx < 0 || incrementIdx == INT_MAX) return;
+    if (wC == NAMETOKEN) incrementIdx++;
+    while ((size_t)incrementIdx < split->mainArray.length &&
+           (isalnum((unsigned char)(wC = setr(split, wC, incrementIdx))) || wC == '_')) {
+        if (lex_append_char(&organizer->associations, wC)) return;
+        if (incrementIdx == INT_MAX) return;
+        incrementIdx++;
+    }
 } // End of the associations loop
 
 
@@ -120,241 +69,49 @@ int lenChecker(int val1, int val2) {
     return 0;
 }
 void associator(char wC, MemoryFileLoad *load, Organizer *organizer, int incrementIdx) {
-    bool associatorBool = false;
-    int associatorLetterCounter = 0;
-    int associatorLen = 0;
-    int checkReturn;
-    associatorBool = true;
-    // This will record the index where the associator token was discovered
-    int associatorStartPoint = organizer->tracker;
-    // This will move tracker to the first letter of the associator
-    incrementIdx++;
-    wC = setr(load,wC, incrementIdx);
-    while (associatorBool == true) {
-        if (isalpha(wC))
-        {
-            associatorLetterCounter++;
-            in_append_char(&organizer->workingAssociators, wC);
-            organizer->tracker++;
-            incrementIdx++;
-            wC = setr(load,wC, incrementIdx);
-        }
-        if (isalpha(wC) != true && isalnum(wC)) {
-            associatorLetterCounter++;
-            in_append_char(&organizer->workingAssociators, wC);
-            organizer->tracker++;
-
-            incrementIdx++;
-            wC = setr(load,wC, incrementIdx);
-        }
-        if (isalpha(wC) == false) {
-            associatorLen = organizer->tracker - associatorStartPoint;
-            // This is just an outline of a length check and needs expanded
-            checkReturn = lenChecker(associatorLetterCounter, associatorLen);
-            if (checkReturn == 1) {
-                perror("Associator Length Check error");
-            }
-            associatorBool = false;
-        }
+    if (!load || !organizer || incrementIdx < 0 || incrementIdx == INT_MAX) return;
+    if (wC == ASSOCIATOR) incrementIdx++;
+    while ((size_t)incrementIdx < load->mainArray.length &&
+           (isalnum((unsigned char)(wC = setr(load, wC, incrementIdx))) || wC == '_')) {
+        if (lex_append_char(&organizer->workingAssociators, wC)) return;
+        if (organizer->tracker == INT_MAX || incrementIdx == INT_MAX) return;
+        organizer->tracker++;
+        incrementIdx++;
     }
 }
 void crawl(InputForm *form, int intype) {
-    Builder builder;
-    switch (intype) {
-        case TERMINAL_IN:
-
-            break;
-        case FILE_IN:
-            break;
-        default:
-            break;
-    }
-
+    (void)form;
+    (void)intype;
+    fprintf(stderr, "Legacy lexer routing is not implemented; use run()'s file or terminal route.\n");
 }
 void crawler(FILE *fp) {
-    // These inits need changed to return a pointer to a struct
-    MemoryFileLoad *memoryFileLoad;
-    load_init(memoryFileLoad);
-    Organizer *breakdown;
-    breakdown_init(breakdown);
-    // Sizes
-    char wC;
-    bool memoryKeyBool = false;
-    bool nameTokenTwo = false;
-    bool whileBool = true;
-    int loadFileReturn;
-    int incrementIdx = 0;
-    // loadNexFile loads the working file into memoryFileSplit.mainArray
-    loadFileReturn = loadNexFile(fp, memoryFileLoad);
-    if (loadFileReturn == -1) {
-        perror("loadNexFile error");
-        exit(EXIT_FAILURE);
-    }
-
-    // Here begins the crawling process.
-    printf("Crawler Start Reached\n");
-    printf("For Loop 01 executed\n");
-    // wC[0] = memoryFileSplit.mainArray[tracker]; // wC is our working character.
-    wC = setr(memoryFileLoad,wC, incrementIdx); // setr sets wC to mainArray[0]. At this point wC and tracker should both be at 0
-    // wC should be { when the next line runs
-    wCCheck(wC, "Line 278"); // This should be mainArray[0], so, {
-    // this function increments tracker by one and updates wC to mainArray[1]
-    incrementIdx++;
-    wC = setr(memoryFileLoad,wC, incrementIdx);
-    wCCheck(wC, "Line 282"); // Here wC should be at mainArray[1] which should be '
-    if (wC == NAMETOKEN) {
-        wCCheck(wC, "Just inside NAMETOKEN Loop");
-        if (memoryKeyBool == false) {
-            incrementIdx++;
-            wC = setr(memoryFileLoad,wC, incrementIdx);
-            wCCheck(wC, "if memkey == false"); // As of here the wC is correct; it is at the first letter of the first memkey (2)
+    MemoryFileLoad load = {0};
+    load_init(&load);
+    Organizer *breakdown = breakdown_init();
+    ParserBuffers *pbuffers = pbuffers_init();
+    InputForm *form = input_init();
+    if (!breakdown || !pbuffers || !form || loadNexFile(fp, &load) < 0) goto cleanup;
+    for (size_t i = 0; i < load.mainArray.length; i++) {
+        char c = load.mainArray.data[i];
+        if (!pbuffers->line.length && isspace((unsigned char)c)) continue;
+        if (pbuff_append_char(pbuffers, c, 3)) goto cleanup;
+        if (c == SEMICOLON) {
+            if (line_parse(NULL, pbuffers, form, NULL)) goto cleanup;
+            breakdown->memoryKey.length = breakdown->associations.length = breakdown->workingAssociators.length = 0;
+            if (lex_append_bytes(&breakdown->memoryKey, form->memoryKey.data, form->memoryKey.length) ||
+                lex_append_bytes(&breakdown->associations, form->associations.data, form->associations.length) ||
+                lex_append_bytes(&breakdown->workingAssociators, form->associators.data, form->associators.length)) goto cleanup;
+            pbuffers->line.length = 0;
+            pbuffers->line.data[0] = '\0';
         }
-
-        // wC should be at [2] which should always be a letter
-        wCCheck(wC, "Just before alpha check");
-        if (isalpha(wC)) {
-            printf("wC == alphas[i] running\n");
-            memoryKeyBool = true;
-            // wCCheck(wC, "Line 226");
-            incrementIdx++;
-            wC = setr(memoryFileLoad,wC, incrementIdx);
-            wCCheck(wC, "First Check inside alphas"); // Should be second char of memkey
-            if (isalpha(wC)) {
-                breakdown->memoryKey.data[breakdown->memoryKey.length] = wC;
-                incrementIdx++;
-                wC = setr(memoryFileLoad,wC, incrementIdx);
-                breakdown->memoryKey.length++;
-            }
-            // The idea here is that the while loop will run until memkeybool
-            // gets flipped and THEN if wC == nameToken runs
-            while (memoryKeyBool == true) {
-                breakdown->memoryKey.data[breakdown->memoryKey.length] = wC;
-                incrementIdx++;
-                wC = setr(memoryFileLoad,wC, incrementIdx);
-                breakdown->memoryKey.length++;
-                wCCheck(wC, "while loop check");
-
-                if (isalnum(wC)) {
-                    breakdown->memoryKey.data[breakdown->memoryKey.length] = wC;
-                    incrementIdx++;
-                    wC = setr(memoryFileLoad,wC, incrementIdx);
-                    breakdown->memoryKey.length++;
-                }
-                if (wC == NAMETOKEN) {
-                    wCCheck(wC, "NAMETOKEN two check one");
-                    nameTokenTwo = true;
-                    // wC is at the first place after the Memkey, whatever index that may be.
-                    memoryKeyBool = false;
-                }
-            }
-            if (isalpha(wC) != true && nameTokenTwo == true) {
-                wCCheck(wC, "Post NAMETOKEN 2 If one");
-                memoryKeyBool = false;
-                incrementIdx++;
-                wC = setr(memoryFileLoad,wC, incrementIdx);
-                wCCheck(wC, "Post NAMETOKEN 2 If Two");
-                // wC will be at COLON
-            }
-
-            printf("Line 271\n");
-            if (wC == COLON) {
-                wCCheck(wC, "COLON check one");
-                incrementIdx++;
-                wC = setr(memoryFileLoad,wC, incrementIdx);
-                wCCheck(wC, "COLON Check Two");
-            }
-
-            if (wC == OPENBRACE) {
-                wCCheck(wC, "OPENBRACE check one");
-                incrementIdx++;
-                wC = setr(memoryFileLoad,wC, incrementIdx);
-                wCCheck(wC, "OPENBRACE check two"); // wC here is a nameToken
-            }
-
-            // For the first pass of the while loop wC should be a nameToken
-            // going in. On the second pass it should be a comma, which means we should NOT increment
-            // On the third pass wC should be either a nameToken, an end brace, or an associator
-            if (isalpha(wC)) {
-                perror("Alpha Fail");
-                exit(EXIT_FAILURE);
-            }
-
-
-            while (whileBool == true) {
-
-                wCCheck(wC, "Line 293"); // Should still be a nameToken
-
-                // printf("wC decimal: %d, NAMETOKEN decimal: %d\n", (int)wC, (int)NAMETOKEN);
-                if (isalpha(wC) == false) {
-                    // wCCheck(wC, "Line 295\n");
-
-                    if (wC == 0) {
-                        printf("314");
-
-                        whileBool = false;
-                    }
-                    else {
-                        switch (wC) {
-                            case NAMETOKEN:
-                                printf("NAMETOKEN CASE HIT: %d\n", (int)wC);
-                                printf("Nametoken reached\n");
-                                printf("Tracker check pre associations: %d\n", breakdown->tracker);
-                                associations(wC,memoryFileLoad, breakdown, incrementIdx);
-                                printf("Tracker check post associations: %d\n", breakdown->tracker);
-                                incrementIdx++;
-                                wC = setr(memoryFileLoad,wC, incrementIdx);
-                                printf("Tracker Check Line 339: %d\n", breakdown->tracker);
-                                wCCheck(wC, "Final NAMETOKEN check"); // At this point wC is returning an open brace
-                                break;
-                            case ASSOCIATOR:
-                                printf("Associator reached");
-                                associator(wC, memoryFileLoad, breakdown, incrementIdx);
-                                break;
-                            case CLOSEBRACE:
-                                printf("310");
-                                incrementIdx++;
-                                wC = setr(memoryFileLoad,wC, incrementIdx);
-                                break;
-                            case COMMA:
-                                printf("Line 319");
-                                incrementIdx++;
-                                wC = setr(memoryFileLoad,wC, incrementIdx);
-                                break;
-                            case SEMICOLON:
-                                wCCheck(wC, "inside semicolon case");
-                                incrementIdx++;
-                                wC = setr(memoryFileLoad,wC, incrementIdx);
-                                whileBool = false;
-                                break;
-                            default:
-                                printf("Crawler Default Error");
-                                whileBool = false;
-                                break;
-                        }
-                    }
-                }
-                if (isalpha(wC)) {
-                    printf("isalpha true! :o");
-                    printf("isalpha true tracker check: %d", breakdown->tracker);
-                    exit(1);
-                }
-            }
-        }
-        /* The next line is the end of the nametoken loop*/
-     }
-
-        // DBs
-    /*
-        printf("Fallen off of switch, 0\n");
-        printf("Main array: %s\n", memoryFileLoad.mainArray);
-        printf("Memkey: %s\n", breakdown.memoryKey);
-        printf("Associations: %s\n", breakdown.associations);
-        printf("Working Associators: %s\n", breakdown.workingAssociators);
-        breakdown_free(&breakdown);
-        load_free(&memoryFileLoad);
-        */
-
     }
+    if (pbuffers->line.length) fprintf(stderr, "Incomplete NTL record.\n");
+cleanup:
+    load_free(&load);
+    breakdown_free(breakdown);
+    pbuff_free(pbuffers);
+    input_free(form);
+}
 
 void lexer_run_interface(InputForm *form, int intype) {
     crawl(form,intype);

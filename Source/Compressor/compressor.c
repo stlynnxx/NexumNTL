@@ -7,74 +7,47 @@
 #include "../Parser/Parser.h"
 #include "../Parser/parserhelpers.h"
 #include "../Usrmor/usermorpheme.h"
+#include "../SourceGenerator/SGhelpers.h"
+#include "../mainhelpers.h"
+#include "../main.h"
 
 
-void input_collect(Input *input) {
+void input_collect(InputForm *input) {
+    (void)input;
     // this will need to get the input from python, get it translated into nexcode from NTL,
     // and then append it into the input buff
 }
 
 // FILE *inFile = fopen("../Data/usrmor_upload/", "r");
+Unencoded *unc_exp = NULL;
 Unencoded* unc_export(void) {
     return unc_exp;
 }
 
 void compressor_collect(InputForm *form,int intype, int output) {
-    char** files;
-    int count;
-    ParserBuffers *pbuffers = pbuffers_init();
-    FILE *inFile;
-    char in_filepath[4096];
-    // intype 0 is from file, 1 is from terminal
-    if (intype == 0) {
-        // output 0 is nex
-        if (output == 0) {
-            printf("Enter output filename, press enter to reuse input filename: ");
-            scanf("%s", form->output_filename.data);
-            pbuff_append_string(pbuffers, form->output_filename.data, form->output_filename.length, 6);
-            if (explore_dir("Data/Export", ".nex", &files, &count) > 0) {
-                for (int i = 0; i < count; i++) {
-                    snprintf(in_filepath, sizeof(in_filepath), "Data/%s", files[i]);
-                    inFile = fopen(in_filepath, "r");
-                    free(files[i]);
-                }
-                if (!form->output_filepath.data[0]) {
-                    pbuff_append_string(pbuffers, in_filepath, sizeof(in_filepath), 6);
-                }
-                free(files);
-            }
-        }
-        // inFile -> nexc
-        if (output == 1) {
-            printf("Enter output filename: ");
-            scanf("%s", form->output_filepath.data);
-            pbuff_append_string(pbuffers, form->output_filepath.data, form->output_filepath.length, 6);
-            if (explore_dir("Data/Export", ".nexc", &files, &count) > 0) {
-                for (int i = 0; i < count; i++) {
-                    char filepath[4096];
-                    snprintf(filepath, sizeof(filepath), "Data/%s", files[i]);
-                    inFile = fopen(filepath, "r");
-                    free(files[i]);
-                }
-                if (!form->output_filepath.data[0]) {
-                    pbuff_append_string(pbuffers, in_filepath, sizeof(in_filepath), 6);
-                }
-                free(files);
-            }
-        }
-        // Writing inFile to the appropriate spot in pbuffers
-        comp_from_file_append_bytes(form, pbuffers, inFile, output);
-    }
-
-    if (intype == 1) {
-        bool pCheck = false;
-        // input coming from terminal
+    if (!form) return;
+    if (intype == 0 && output == NEXC) {
+        // Use the same checked, staged file path as the agent.
+        if (run(AGENT_OPT, NULL, NULL, AGENT_FILE, output, NULL, 0, NULL))
+            fprintf(stderr, "Compression failed.\n");
+    } else if (intype == 1) {
         printf("Enter term: ");
-        scanf("%s", form->terminal_input.data);
-        Unencoded *unencoded = unencoded_init();
-        comp_append_bytes(unencoded, form);
-        *unc_exp = *unencoded;
-        usrmor_match(form,unencoded, unencoded->morpheme.data[0], pCheck);
-
+        char *line = NULL;
+        size_t cap = 0;
+        if (getline(&line, &cap, stdin) >= 0) {
+            line[strcspn(line, "\r\n")] = '\0';
+            form->terminal_input.length = 0;
+            if (!in_append_string(form, line, strlen(line), terminal_input)) {
+                Unencoded *unencoded = unencoded_init();
+                if (unencoded && !comp_append_bytes(unencoded, form) &&
+                    !usrmor_match(form, NULL, NULL, NULL, unencoded, line[0], true, 0)) {
+                    unencoded_free(unc_exp);
+                    unc_exp = unencoded;
+                } else unencoded_free(unencoded);
+            }
+        }
+        free(line);
+    } else {
+        fprintf(stderr, "Compression route is not implemented.\n");
     }
 }

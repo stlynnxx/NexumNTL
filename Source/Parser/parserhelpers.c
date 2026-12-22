@@ -5,7 +5,7 @@
 #include "parserhelpers.h"
 #include "Parser.h"
 #include "../SourceGenerator/SourceGenerator.h"
-
+//
 int export_form_free(Export *export)
 {
     if (export == NULL) {
@@ -45,6 +45,7 @@ int pbuff_free(ParserBuffers *pbuffers) {
         free(pbuffers->writeTarget.data);
         free(pbuffers->in_filename.data);
         free(pbuffers->out_filename.data);
+        free(pbuffers->line.data);
         free(pbuffers);
         pbuffers = NULL;
         return 0;
@@ -56,18 +57,21 @@ int pbuff_free(ParserBuffers *pbuffers) {
 
 int export_form_ensure_capacity(Export *export, size_t extra, int control)
 {
+    if (!export) return -1;
     size_t needed;
     size_t capacity;
 
     switch (control) {
         case 0: {
-            needed = export->memKey.length + extra;
+            if (export->memKey.length == SIZE_MAX || extra > SIZE_MAX - export->memKey.length - 1) return -1;
+            needed = export->memKey.length + extra + 1;
             if (needed <= export->memKey.capacity) {
                 return 0;
             }
             capacity = export->memKey.capacity ? export->memKey.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(export->memKey.data, capacity);
             if (!tmp) {
@@ -78,13 +82,15 @@ int export_form_ensure_capacity(Export *export, size_t extra, int control)
             return 0;
         }
         case 1: {
-            needed = export->association.length + extra;
+            if (export->association.length == SIZE_MAX || extra > SIZE_MAX - export->association.length - 1) return -1;
+            needed = export->association.length + extra + 1;
             if (needed <= export->association.capacity) {
                 return 0;
             }
             capacity = export->association.capacity ? export->association.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(export->association.data, capacity);
             if (!tmp) {
@@ -96,13 +102,15 @@ int export_form_ensure_capacity(Export *export, size_t extra, int control)
             break;
         }
         case 2: {
-            needed = export->associators.length + extra;
+            if (export->associators.length == SIZE_MAX || extra > SIZE_MAX - export->associators.length - 1) return -1;
+            needed = export->associators.length + extra + 1;
             if (needed <= export->associators.capacity) {
                 return 0;
             }
             capacity = export->associators.capacity ? export->associators.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(export->associators.data, capacity);
             if (!tmp) {
@@ -115,13 +123,15 @@ int export_form_ensure_capacity(Export *export, size_t extra, int control)
             break;
         }
         case 3: {
-            needed = export->encodedMorpheme.length + extra;
+            if (export->encodedMorpheme.length == SIZE_MAX || extra > SIZE_MAX - export->encodedMorpheme.length - 1) return -1;
+            needed = export->encodedMorpheme.length + extra + 1;
             if (needed <= export->encodedMorpheme.capacity) {
                 return 0;
             }
             capacity = export->encodedMorpheme.capacity ? export->encodedMorpheme.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(export->encodedMorpheme.data, capacity);
             if (!tmp) {
@@ -133,13 +143,15 @@ int export_form_ensure_capacity(Export *export, size_t extra, int control)
             break;
         }
         case 4: {
-            needed = export->memoryKeyScratch.length + extra;
+            if (export->memoryKeyScratch.length == SIZE_MAX || extra > SIZE_MAX - export->memoryKeyScratch.length - 1) return -1;
+            needed = export->memoryKeyScratch.length + extra + 1;
             if (needed <= export->memoryKeyScratch.capacity) {
                 return 0;
             }
             capacity = export->memoryKeyScratch.capacity ? export->memoryKeyScratch.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(export->memoryKeyScratch.data, capacity);
             if (!tmp) {
@@ -151,13 +163,15 @@ int export_form_ensure_capacity(Export *export, size_t extra, int control)
             break;
         }
         case 5: {
-            needed = export->associationScratch.length + extra;
+            if (export->associationScratch.length == SIZE_MAX || extra > SIZE_MAX - export->associationScratch.length - 1) return -1;
+            needed = export->associationScratch.length + extra + 1;
             if (needed <= export->associationScratch.capacity) {
                 return 0;
             }
             capacity = export->associationScratch.capacity ? export->associationScratch.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(export->associationScratch.data, capacity);
             if (!tmp) {
@@ -169,13 +183,15 @@ int export_form_ensure_capacity(Export *export, size_t extra, int control)
             break;
         }
         case 6: {
-            needed = export->associatorScratch.length + extra;
+            if (export->associatorScratch.length == SIZE_MAX || extra > SIZE_MAX - export->associatorScratch.length - 1) return -1;
+            needed = export->associatorScratch.length + extra + 1;
             if (needed <= export->associatorScratch.capacity) {
                 return 0;
             }
             capacity = export->associatorScratch.capacity ? export->associatorScratch.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(export->associatorScratch.data, capacity);
             if (!tmp) {
@@ -195,7 +211,7 @@ int export_form_ensure_capacity(Export *export, size_t extra, int control)
 //
 static int ph_dynamic_buffer_init(DynamicBuffers *buffer, size_t capacity)
 {
-    buffer->data = malloc(capacity);
+    buffer->data = calloc(capacity, 1);
 
     if (buffer->data == NULL)
         return -1;
@@ -232,64 +248,31 @@ Export* export_form_init(void)
     return ex;
 }
 
-Builder* build_init() {
-    Builder *builderr = malloc(sizeof(Builder));
-    builderr->associatorScratch.length = 0;
-    builderr->associatorScratch.capacity = 0;\
-    builderr->assocScratch.length = 0;
-    builderr->assocScratch.capacity = 0;
-    builderr->memKeyScratch.length = 0;
-    builderr->memKeyScratch.capacity = 0;
-    builderr->wC.length = 0;
-    builderr->wC.capacity = 0;
-    builderr->memKeyScratch.data = malloc(32);
-    builderr->assocScratch.data = malloc(64);
-    builderr->associatorScratch.data = malloc(32);
-    builderr->wC.data = malloc(2);
-    if (!builderr->memKeyScratch.data || !builderr->assocScratch.data || !builderr->associatorScratch.data || !builderr->wC.data || !builderr->assocScratch.data)
-    {
-        perror("build_init malloc failed");
-        exit(EXIT_FAILURE);
+Builder* build_init(void) {
+    Builder *builderr = calloc(1, sizeof(*builderr));
+    if (!builderr) return NULL;
+    if (ph_dynamic_buffer_init(&builderr->memKeyScratch, 32) ||
+        ph_dynamic_buffer_init(&builderr->assocScratch, 32) ||
+        ph_dynamic_buffer_init(&builderr->associatorScratch, 32) ||
+        ph_dynamic_buffer_init(&builderr->wC, 32)) {
+        builder_free(builderr);
+        return NULL;
     }
     return builderr;
 }
 
-ParserBuffers* pbuffers_init() {
-    ParserBuffers *pbuffers = malloc(sizeof(ParserBuffers));
-    pbuffers->compBuffer.length = 0;
-    pbuffers->compBuffer.capacity = 0;
-
-    pbuffers->compArray.length = 0;
-    pbuffers->compArray.capacity = 0;
-
-    pbuffers->Buffers.length = 0;
-    pbuffers->Buffers.capacity = 0;
-
-    pbuffers->line.length = 0;
-    pbuffers->line.capacity = 0;
-
-    pbuffers->writeTarget.length = 0;
-    pbuffers->writeTarget.capacity = 0;
-
-    pbuffers->in_filename.length = 0;
-    pbuffers->in_filename.capacity = 0;
-
-    pbuffers->out_filename.length = 0;
-    pbuffers->out_filename.capacity = 0;
-
-
-
-    pbuffers->line.data = malloc(16);
-    pbuffers->Buffers.data = malloc(32);
-    pbuffers->compArray.data = malloc(32);
-    pbuffers->compBuffer.data = malloc(32);
-    pbuffers->writeTarget.data = malloc(8);
-    pbuffers->in_filename.data = malloc(8);
-    pbuffers->out_filename.data = malloc(8);
-
-    if (!pbuffers->Buffers.data || !pbuffers->compArray.data || !pbuffers->compBuffer.data || !pbuffers->line.data) {
-        perror("pbuffers_init malloc failed");
-        exit(EXIT_FAILURE);
+ParserBuffers* pbuffers_init(void) {
+    ParserBuffers *pbuffers = calloc(1, sizeof(*pbuffers));
+    if (!pbuffers) return NULL;
+    if (ph_dynamic_buffer_init(&pbuffers->compArray, 32) ||
+        ph_dynamic_buffer_init(&pbuffers->compBuffer, 32) ||
+        ph_dynamic_buffer_init(&pbuffers->Buffers, 32) ||
+        ph_dynamic_buffer_init(&pbuffers->line, 32) ||
+        ph_dynamic_buffer_init(&pbuffers->writeTarget, 32) ||
+        ph_dynamic_buffer_init(&pbuffers->in_filename, 32) ||
+        ph_dynamic_buffer_init(&pbuffers->out_filename, 32)) {
+        pbuff_free(pbuffers);
+        return NULL;
     }
     return pbuffers;
 }
@@ -299,55 +282,28 @@ ParserBuffers* pbuffers_init() {
 // append_bytes is for appending raw bytes from the given input
 int infile_to_nexc_exp_append_bytes(Export *export, unsigned char *byte, size_t x, int control)
 {
-
-    if (export_form_ensure_capacity(export, x, control) != 0) {
-        return -1; // failure
-    }
+    if (!export || (!byte && x)) return -1;
+    DynamicBuffers *buffer;
     switch (control) {
-        case 0:
-            memcpy(export->memKey.data + export->memKey.length, byte, x);
-            export->memKey.length += x;
-            return 0;
-            break;
-        case 1:
-            memcpy(export->associators.data + export->associators.length, byte, x);
-            export->associators.length += x;
-            return 0;
-            break;
-        case 2:
-            memcpy(export->association.data + export->association.length, byte, x);
-            export->association.length += x;
-            return 0;
-            break;
-        case 3:
-            memcpy(export->encodedMorpheme.data + export->encodedMorpheme.length, byte, x);
-            export->encodedMorpheme.length += x;
-            return 0;
-            break;
-        case 4:
-            memcpy(export->memoryKeyScratch.data + export->memoryKeyScratch.length, byte, x);
-            export->memoryKeyScratch.length += x;
-            return 0;
-            break;
-        case 5:
-            memcpy(export->associationScratch.data + export->associationScratch.length, byte, x);
-            export->associationScratch.length += x;
-            return 0;
-        case 6:
-            memcpy(export->associatorScratch.data + export->associatorScratch.length, byte, x);
-            export->associatorScratch.length += x;
-            return 0;
-        default:
-            perror("Default error");
-            exit(EXIT_FAILURE);
-            break;
+        case 0: buffer = &export->memKey; break;
+        case 1: buffer = &export->association; break;
+        case 2: buffer = &export->associators; break;
+        case 3: buffer = &export->encodedMorpheme; break;
+        case 4: buffer = &export->memoryKeyScratch; break;
+        case 5: buffer = &export->associationScratch; break;
+        case 6: buffer = &export->associatorScratch; break;
+        default: return -1;
     }
+    if (export_form_ensure_capacity(export, x, control) != 0) return -1;
+    if (x) memcpy(buffer->data + buffer->length, byte, x);
+    buffer->length += x;
+    buffer->data[buffer->length] = '\0';
     return 0;
 }
 
 // This is an interface for passing a string to append bytes
 int infile_to_nexc_exp_append_string(Export *export,unsigned char *string, size_t x, int control) {
-    return (infile_to_nexc_exp_append_bytes(export,string, strlen(string), control));
+    return infile_to_nexc_exp_append_bytes(export, string, x, control);
 }
 
 
@@ -355,18 +311,21 @@ int infile_to_nexc_exp_append_string(Export *export,unsigned char *string, size_
 // for builder
 int builder_ensure_capacity(Builder *builderr, size_t extra, int control)
 {
+    if (!builderr) return -1;
     size_t needed;
     size_t capacity;
 
     switch (control) {
         case 0: {
-            needed = builderr->memKeyScratch.length + extra;
+            if (builderr->memKeyScratch.length == SIZE_MAX || extra > SIZE_MAX - builderr->memKeyScratch.length - 1) return -1;
+            needed = builderr->memKeyScratch.length + extra + 1;
             if (needed <= builderr->memKeyScratch.capacity) {
                 return 0;
             }
             capacity = builderr->memKeyScratch.capacity ? builderr->memKeyScratch.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(builderr->memKeyScratch.data, capacity);
             if (!tmp) {
@@ -377,13 +336,15 @@ int builder_ensure_capacity(Builder *builderr, size_t extra, int control)
             return 0;
         }
         case 1: {
-            needed = builderr->assocScratch.length + extra;
+            if (builderr->assocScratch.length == SIZE_MAX || extra > SIZE_MAX - builderr->assocScratch.length - 1) return -1;
+            needed = builderr->assocScratch.length + extra + 1;
             if (needed <= builderr->assocScratch.capacity) {
                 return 0;
             }
             capacity = builderr->assocScratch.capacity ? builderr->assocScratch.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(builderr->assocScratch.data, capacity);
             if (!tmp) {
@@ -395,13 +356,15 @@ int builder_ensure_capacity(Builder *builderr, size_t extra, int control)
             break;
         }
         case 2: {
-            needed = builderr->associatorScratch.length + extra;
+            if (builderr->associatorScratch.length == SIZE_MAX || extra > SIZE_MAX - builderr->associatorScratch.length - 1) return -1;
+            needed = builderr->associatorScratch.length + extra + 1;
             if (needed <= builderr->associatorScratch.capacity) {
                 return 0;
             }
             capacity = builderr->associatorScratch.capacity ? builderr->associatorScratch.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(builderr->associatorScratch.data, capacity);
             if (!tmp) {
@@ -414,13 +377,15 @@ int builder_ensure_capacity(Builder *builderr, size_t extra, int control)
             break;
         }
         case 3: {
-            needed = builderr->wC.length + extra;
+            if (builderr->wC.length == SIZE_MAX || extra > SIZE_MAX - builderr->wC.length - 1) return -1;
+            needed = builderr->wC.length + extra + 1;
             if (needed <= builderr->wC.capacity) {
                 return 0;
             }
             capacity = builderr->wC.capacity ? builderr->wC.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(builderr->wC.data, capacity);
             if (!tmp) {
@@ -440,60 +405,49 @@ int builder_ensure_capacity(Builder *builderr, size_t extra, int control)
 // builder appending
 int builder_append_bytes(Builder *builderr, char *byte, size_t x, int control)
 {
-    if (builder_ensure_capacity(builderr, x, control) != 0) {
-        return -1; // failure
-    }
+    if (!builderr || (!byte && x)) return -1;
+    DynamicBuffers *buffer;
     switch (control) {
-        case 0:
-            memcpy(builderr->memKeyScratch.data + builderr->memKeyScratch.length, byte, x);
-            builderr->memKeyScratch.length += x;
-            return 0;
-            break;
-        case 1:
-            memcpy(builderr->associatorScratch.data + builderr->associatorScratch.length, byte, x);
-            builderr->associatorScratch.length += x;
-            return 0;
-            break;
-        case 2:
-            memcpy(builderr->assocScratch.data + builderr->assocScratch.length, byte, x);
-            builderr->assocScratch.length += x;
-            return 0;
-            break;
-        case 3:
-            memcpy(builderr->wC.data + builderr->wC.length, byte, x);
-            builderr->wC.length += x;
-            return 0;
-            break;
-        default:
-            perror("Default error");
-            exit(EXIT_FAILURE);
+        case 0: buffer = &builderr->memKeyScratch; break;
+        case 1: buffer = &builderr->assocScratch; break;
+        case 2: buffer = &builderr->associatorScratch; break;
+        case 3: buffer = &builderr->wC; break;
+        default: return -1;
     }
+    if (builder_ensure_capacity(builderr, x, control) != 0) return -1;
+    if (x) memcpy(buffer->data + buffer->length, byte, x);
+    buffer->length += x;
+    buffer->data[buffer->length] = '\0';
+    return 0;
 }
 
 // This is an interface for passing a string to append bytes
 int builder_append_string(Builder *builderr, char *string, size_t x, int control) {
-    return (builder_append_bytes(builderr, string, strlen(string), control));
+    return builder_append_bytes(builderr, string, x, control);
 }
 // This is an interface for passing chars to append_bytes
 int builder_append_char(Builder *builderr, char c, int control) {
-    return (builder_append_bytes(builderr, &c,sizeof(&c), control));
+    return (builder_append_bytes(builderr, &c,1, control));
 }
 
 // pbuffers appending
 int pbuff_ensure_capacity(ParserBuffers *pbuffer, size_t extra, int control)
 {
+    if (!pbuffer) return -1;
     size_t needed;
     size_t capacity;
 
     switch (control) {
         case 0: {
-            needed = pbuffer->compArray.length + extra;
+            if (pbuffer->compArray.length == SIZE_MAX || extra > SIZE_MAX - pbuffer->compArray.length - 1) return -1;
+            needed = pbuffer->compArray.length + extra + 1;
             if (needed <= pbuffer->compArray.capacity) {
                 return 0;
             }
             capacity = pbuffer->compArray.capacity ? pbuffer->compArray.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(pbuffer->compArray.data, capacity);
             if (!tmp) {
@@ -504,13 +458,15 @@ int pbuff_ensure_capacity(ParserBuffers *pbuffer, size_t extra, int control)
             return 0;
         }
         case 1: {
-            needed = pbuffer->compBuffer.length + extra;
-            if (needed <= pbuffer->compBuffer..capacity) {
+            if (pbuffer->compBuffer.length == SIZE_MAX || extra > SIZE_MAX - pbuffer->compBuffer.length - 1) return -1;
+            needed = pbuffer->compBuffer.length + extra + 1;
+            if (needed <= pbuffer->compBuffer.capacity) {
                 return 0;
             }
-            capacity = pbuffer->compBuffer.capacity ? pbuffer->compBuffer..capacity : 16;
+            capacity = pbuffer->compBuffer.capacity ? pbuffer->compBuffer.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(pbuffer->compBuffer.data, capacity);
             if (!tmp) {
@@ -522,13 +478,15 @@ int pbuff_ensure_capacity(ParserBuffers *pbuffer, size_t extra, int control)
             break;
         }
         case 2: {
-            needed = pbuffer->Buffers.length + extra;
+            if (pbuffer->Buffers.length == SIZE_MAX || extra > SIZE_MAX - pbuffer->Buffers.length - 1) return -1;
+            needed = pbuffer->Buffers.length + extra + 1;
             if (needed <= pbuffer->Buffers.capacity) {
                 return 0;
             }
             capacity = pbuffer->Buffers.capacity ? pbuffer->Buffers.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(pbuffer->Buffers.data, capacity);
             if (!tmp) {
@@ -541,13 +499,15 @@ int pbuff_ensure_capacity(ParserBuffers *pbuffer, size_t extra, int control)
             break;
         }
         case 3: {
-            needed = pbuffer->line.length + extra;
+            if (pbuffer->line.length == SIZE_MAX || extra > SIZE_MAX - pbuffer->line.length - 1) return -1;
+            needed = pbuffer->line.length + extra + 1;
             if (needed <= pbuffer->line.capacity) {
                 return 0;
             }
             capacity = pbuffer->line.capacity ? pbuffer->line.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(pbuffer->line.data, capacity);
             if (!tmp) {
@@ -559,13 +519,15 @@ int pbuff_ensure_capacity(ParserBuffers *pbuffer, size_t extra, int control)
             break;
         }
         case 4: {
-            needed = pbuffer->writeTarget.length + extra;
+            if (pbuffer->writeTarget.length == SIZE_MAX || extra > SIZE_MAX - pbuffer->writeTarget.length - 1) return -1;
+            needed = pbuffer->writeTarget.length + extra + 1;
             if (needed <= pbuffer->writeTarget.capacity) {
                 return 0;
             }
             capacity = pbuffer->writeTarget.capacity ? pbuffer->writeTarget.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(pbuffer->writeTarget.data, capacity);
             if (!tmp) {
@@ -578,13 +540,15 @@ int pbuff_ensure_capacity(ParserBuffers *pbuffer, size_t extra, int control)
             break;
         }
         case 5: {
-            needed = pbuffer->in_filename.length + extra;
+            if (pbuffer->in_filename.length == SIZE_MAX || extra > SIZE_MAX - pbuffer->in_filename.length - 1) return -1;
+            needed = pbuffer->in_filename.length + extra + 1;
             if (needed <= pbuffer->in_filename.capacity) {
                 return 0;
             }
             capacity = pbuffer->in_filename.capacity ? pbuffer->in_filename.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(pbuffer->in_filename.data, capacity);
             if (!tmp) {
@@ -597,13 +561,15 @@ int pbuff_ensure_capacity(ParserBuffers *pbuffer, size_t extra, int control)
             break;
         }
         case 6: {
-            needed = pbuffer->out_filename.length + extra;
+            if (pbuffer->out_filename.length == SIZE_MAX || extra > SIZE_MAX - pbuffer->out_filename.length - 1) return -1;
+            needed = pbuffer->out_filename.length + extra + 1;
             if (needed <= pbuffer->out_filename.capacity) {
                 return 0;
             }
             capacity = pbuffer->out_filename.capacity ? pbuffer->out_filename.capacity : 16;
             while (needed > capacity) {
-                capacity *= 2;
+                if (capacity > SIZE_MAX / 2) return -1;
+        capacity *= 2;
             }
             char *tmp = realloc(pbuffer->out_filename.data, capacity);
             if (!tmp) {
@@ -623,57 +589,31 @@ int pbuff_ensure_capacity(ParserBuffers *pbuffer, size_t extra, int control)
 //
 int pbuff_append_bytes(ParserBuffers *pbuffers, char *byte, size_t x, int control)
 {
-    if (pbuff_ensure_capacity(pbuffers, x, control) != 0) {
-        return -1; // failure
-    }
+    if (!pbuffers || (!byte && x)) return -1;
+    DynamicBuffers *buffer;
     switch (control) {
-        case 0:
-            memcpy(pbuffers->compArray.data + pbuffers->compArray.length, byte, x);
-            pbuffers->compArray.length += x;
-            return 0;
-            break;
-        case 1:
-            memcpy(pbuffers->compBuffer.data + pbuffers->compBuffer.length, byte, x);
-            pbuffers->compBuffer.length += x;
-            return 0;
-            break;
-        case 2:
-            memcpy(pbuffers->Buffers.data + pbuffers->Buffers.length, byte, x);
-            pbuffers->Buffers.length += x;
-            return 0;
-            break;
-        case 3:
-            memcpy(pbuffers->line.data + pbuffers->line.length, byte, x);
-            pbuffers->line.length += x;
-            return 0;
-            break;
-        case 4:
-            memcpy(pbuffers->writeTarget.data + pbuffers->writeTarget.length, byte, x);
-            pbuffers->writeTarget.length += x;
-            return 0;
-            break;
-        case 5:
-            memcpy(pbuffers->in_filename.data + pbuffers->in_filename.length, byte, x);
-            pbuffers->in_filename.length += x;
-            return 0;
-            break;
-        case 6:
-            memccpy(pbuffers->out_filename.data + pbuffers->out_filename.length, byte, x,);
-            pbuffers->out_filename.length += x;
-            return 0;
-            break;
-        default:
-            perror("Default error");
-            exit(EXIT_FAILURE);
+        case 0: buffer = &pbuffers->compArray; break;
+        case 1: buffer = &pbuffers->compBuffer; break;
+        case 2: buffer = &pbuffers->Buffers; break;
+        case 3: buffer = &pbuffers->line; break;
+        case 4: buffer = &pbuffers->writeTarget; break;
+        case 5: buffer = &pbuffers->in_filename; break;
+        case 6: buffer = &pbuffers->out_filename; break;
+        default: return -1;
     }
+    if (pbuff_ensure_capacity(pbuffers, x, control) != 0) return -1;
+    if (x) memcpy(buffer->data + buffer->length, byte, x);
+    buffer->length += x;
+    buffer->data[buffer->length] = '\0';
+    return 0;
 }
 
 //
 // This is an interface for passing a string to append bytes
 int  pbuff_append_string(ParserBuffers *pbuffers, char *string, size_t x, int control) {
-    return (pbuff_append_bytes(pbuffers, string, strlen(string), control));
+    return pbuff_append_bytes(pbuffers, string, x, control);
 }
 // This is an interface for passing chars to append_bytes
 int pbuff_append_char(ParserBuffers *pbuffers, char c, int control) {
-    return (pbuff_append_bytes(pbuffers, &c,sizeof(&c), control));
+    return (pbuff_append_bytes(pbuffers, &c,1, control));
 }

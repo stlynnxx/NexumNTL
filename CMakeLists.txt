@@ -32,5 +32,7 @@ add_executable(NexumNTL Source/main.c
         Source/Parser/parserhelpers.c
         Source/mainhelpers.c
         Source/mainhelpers.h
+        Source/interface.c
+
 )
 target_compile_options(NexumNTL PRIVATE -Wall)

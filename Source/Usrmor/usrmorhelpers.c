@@ -12,10 +12,10 @@ Unencoded* unencoded_init(void)
     if (unencoded == NULL)
         return NULL;
 
-    unencoded->morpheme.data = malloc(16);
-    unencoded->memoryKey.data = malloc(16);
-    unencoded->association.data = malloc(16);
-    unencoded->associator.data = malloc(16);
+    unencoded->morpheme.data = calloc(16, 1);
+    unencoded->memoryKey.data = calloc(16, 1);
+    unencoded->association.data = calloc(16, 1);
+    unencoded->associator.data = calloc(16, 1);
 
     if (unencoded->morpheme.data == NULL ||
         unencoded->memoryKey.data == NULL ||
@@ -39,6 +39,7 @@ Unencoded* unencoded_init(void)
 }
 
 int unencoded_free(Unencoded* unencoded) {
+    if (!unencoded) return -1;
     free(unencoded->morpheme.data);
     free(unencoded->memoryKey.data);
     free(unencoded->association.data);
@@ -50,12 +51,14 @@ int unencoded_free(Unencoded* unencoded) {
 
 
 int usr_ensure_capacity(Unencoded *unencoded, size_t extra) {
-    size_t needed = unencoded->morpheme.length + extra;
+    if (!unencoded || unencoded->morpheme.length == SIZE_MAX || extra > SIZE_MAX - unencoded->morpheme.length - 1) return -1;
+    size_t needed = unencoded->morpheme.length + extra + 1;
     if (needed <= unencoded->morpheme.capacity) {
         return 0;
     }
     size_t capacity = unencoded->morpheme.capacity ? unencoded->morpheme.capacity : 16;
     while (needed > capacity) {
+        if (capacity > SIZE_MAX / 2) return -1;
         capacity *= 2;
     }
     char *tmp = realloc(unencoded->morpheme.data, capacity);
@@ -69,22 +72,24 @@ int usr_ensure_capacity(Unencoded *unencoded, size_t extra) {
 
 //
 // append_bytes is for appending raw bytes from the given input
-int usr_append_bytes(Unencoded *unencoded, InputForm *form, size_t x) {
-    if (usr_ensure_capacity(unencoded, x) != 0) {
+int usr_append_bytes(Unencoded *unencoded, const void *form, size_t x) {
+    if ((!form && x) || usr_ensure_capacity(unencoded, x) != 0) {
         return -1; // failure
     }
-    memcpy(unencoded->morpheme.data + unencoded->morpheme.length, form, x);
+    if (x) memcpy(unencoded->morpheme.data + unencoded->morpheme.length, form, x);
     unencoded->morpheme.length += x;
+    unencoded->morpheme.data[unencoded->morpheme.length] = '\0';
     return 0;
 }
 //
 // This is an interface for passing a string to append bytes
 int terminalToNexcUsrAppendString(Unencoded *unencoded, InputForm *form) {
-    return (usr_append_bytes(unencoded, form,  sizeof(form)));
+    return form ? usr_append_bytes(unencoded, form->wC.data, form->wC.length) : -1;
 }
 
 int usr_append_string(Unencoded *unencoded, char *byte, int foundI, size_t x) {
-    return (usr_append_bytes(unencoded, byte,  sizeof(byte)));
+    (void)foundI;
+    return byte ? usr_append_bytes(unencoded, byte, x) : -1;
 }
 // This is an interface for passing chars to append_bytes
 int usr_append_char(Unencoded *unencoded, char c) {

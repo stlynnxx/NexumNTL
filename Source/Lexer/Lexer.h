@@ -6,7 +6,7 @@
 #define LEXER_H
 
 #include "../SymbolTable/SymbolTable.h"
-#include "../SourceGenerator/SGhelpers.h"
+#include "../SourceGenerator/SourceGenerator.h"
 #include <stddef.h>
 
 typedef struct {
@@ -14,7 +14,7 @@ typedef struct {
     // We may end up coming back in here and creating a second array to handle nexcode passes
 } MemoryFileLoad;
 
-inline void lexer_run_interface();
+void lexer_run_interface(InputForm *form, int intype);
 
 
 
