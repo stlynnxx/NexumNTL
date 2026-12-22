@@ -1,185 +1,107 @@
-# NexumNTL
+# Nexum Neurotransmission Language (NTL)
 
-**An experimental memory-oriented language for human-inspired artificial intelligence.**
 
-NexumNTL is an experimental programming language and compiler project being developed as part of the broader **Nexum Intelligentia** initiative. NexumNTL is designed to represent, organize, and communicate memories and their associations.
+### NexumNTL is a domain-specific memory representation language and compiler written in C for Nexum Intelligentia, a project exploring human-inspired intelligence.
 
-The project explores how structured memory representations can support cognitive architectures, knowledge transfer, associative reasoning, and communication between artificial cognitive units.
+NTL is designed to provide agents with a structured way to represent, encode, exchange and retain associative knowledge. Rather than describing a sequence of instructions for a traditional machine, an NTL document describes memory keys, the concepts associated with them, and references to other memory keys. The compiler translates these records into coordinate-based representations and structured engram data suitable for consumption by an agent.
+### Example
 
-> **Project Status:** Early development. NexumNTL is experimental, and its syntax, internal structures, and implementation are subject to change.
-
-## Project Vision
-
-NexumNTL, at it's core, is designed around the associative nature of human memory and memory recall.
-Traditional software systems often represent knowledge through databases, objects, graphs, or serialized documents. NexumNTL explores a different approach; memories and associations as first-class concepts.
-The long-term goal is to provide a structured representation that artificial agents can use to:
-
-- Store and retrieve associative memories.
-- Represent relationships between concepts and experiences.
-- Exchange information between cognitive components.
-- Import and export structured knowledge.
-- Support knowledge transfer between agents and across generations of agents.
-- Build interconnected memory structures that can evolve over time.
-
-NexumNTL is intended to support **human-inspired intelligence**, rather than reproduce human intelligence or claim human-equivalent cognition.
-
-## Core Concepts
-
-### Memory Keys
-
-A memory key identifies a memory or concept within the language.
-Memory keys serve as reference points for storing and retrieving associated information.
-
-### Associations
-
-Associations represent information connected to a memory key.
-A memory may contain multiple associations, allowing concepts to be represented through their relationships rather than isolated values.
-
-### Associators
-
-Associators are intended to establish relationships between memory structures, allowing references to other memory keys.
-They are functionally memory keys used as associations, which embed their own associations along with them.
-
-The language's syntax uses the `@` prefix to identify references to memory keys.
-
-### Engrams
-
-Engrams are the internal structures being developed to represent memories and their relationships.
-
-The current C implementation explores structures for:
-
-- Memory keys
-- Dynamic buffers
-- Association banks
-- Associators
-- Engram storage and identification
-
-The engram system is intended to provide a foundation for storing and managing structured associative information.
-
-## Experimental Syntax
-
-The core language concept follows a memory-key and association structure:
-
-```text
-{'memoryKey':{'association', @associator}}
+```
+{'Engine':{'Heads','camshaft','crankshaft','pistons','valves'}};
+{'Car':{@Engine,'Transmission','Cab'}};
+```
+- A memory key identifies the subject of a memory, such as Car.
+- An association is an ordinary related morpheme, such as Transmission.
+- An associator is a reference to another potential memory key. The @ marker distinguishes it from an ordinary association; @Engine expresses a relationship to the Engine concept.
+  
+With the default matrix in a fresh session, the compiler produces the following encoded source:
+```
+{'E14':{'H14','C14','C15','P14','V14'}};
+{'C16':{@E14,'T14','C17'}};
 ```
 
-A conceptual example:
+Engram creation produces structured records with the IDs:
 
-```text
-{apple : {fruit, red, edible, @food}}
+```
+S01B01E14H14C14C15P14V14
+S01B02C16T14C17@E14
 ```
 
-In this example:
+The second identifier retains the reference to E14, the same coordinate assigned to Engine. The binary export also contains the original memory keys and association banks, together with metadata and offsets. On the tested Linux x86-64 implementation, this example produces a 349-byte engram export.
 
-- `apple` is the memory key.
-- `fruit`, `red`, and `edible` are associations.
-- `@food` represents a reference to another memory key.
+### Current status
 
-**Note:** This example illustrates the intended language model. It should not be treated as a guarantee that the current parser accepts this exact syntax. The grammar remains under development.
+NexumNTL has reached its initial working implementation. It supports:
+- Human-readable .nex source documents and coordinate-based .nexc documents.
+- Terminal input to either source format, and .nex file conversion to .nexc.
+- Case-sensitive morpheme lookup using paired alphabetic value and encoding matrices.
+- Dynamic expansion of the mutable range without displacing immutable seed entries or previously assigned coordinates.
+- Loading and explicitly exporting a vocabulary matrix.
+- Construction of engram stores and an engram trie from either source format.
+- Serialization of engram data into a caller-owned buffer for file output or agent integration.
+- Error handling, checked buffer growth and rollback of incomplete vocabulary registrations.
+The current implementation is an early-stage compiler and memory representation layer, not a complete cognitive runtime. Associator identities are preserved; automatic expansion of referenced branches, recursive associative traversal and higher-level interpretation are future work.
 
-## Architecture
 
-NexumNTL is being implemented in C.
+### Getting started
 
-### Source Processing
+The reference environment is Linux with a C compiler supporting GNU C11 and POSIX facilities. The development project uses CMake and CLion. Python 3 is useful for inspecting exports.
 
-Reads NexumNTL source files and identifies language elements such as memory keys, associations, and references.
+For a checkout containing the Source/ layout, the [getting-started guide](docs/getting-started.md) includes an independent GCC build of a small standalone demonstration, the Engine/Car input files, and a matching Python export reader. It does not require changes to the existing CMake target.
 
-### Parsing
+If the standalone NexumNTL executable is already configured in CLion, rebuild it and run from the repository root so that relative Data/ paths resolve correctly.
+File types
+Format	Purpose
+.nex	Human-readable NTL records; also used for vocabulary-matrix snapshots.
+.nexc	NTL records with morphemes replaced by their vocabulary coordinates. The matching matrix must be available for decoding.
+.engram	Example extension for the version-1 binary export written by a caller. NTL returns the bytes; the caller chooses the destination and extension.
+Documentation
+Document	Contents
+[Getting started](docs/getting-started.md)	Build, create an engram, inspect the binary output and run common input routes.
+[Language reference](docs/language-reference.md)	Syntax, terms, associations, associators, and encoded records.
+[Vocabulary matrix](docs/vocabulary-matrix.md)	Immutable and mutable ranges, coordinate assignment, expansion and persistence.
+[Runtime API](docs/runtime-api.md)	The run() interface, operation modes, lifecycle and integration.
+[Engram export format](docs/engram-export.md)	IDs, in-memory concepts, binary metadata and a native-ABI reader.
+[Architecture](docs/architecture.md)	Compiler components, active processing paths and design direction.
+[Development and validation](docs/development.md)	Regression tests, current limitations and future development areas.
+Project structure
+Source/
+  Lexer/             Lexical structures and supporting routines
+  Parser/            Morpheme lookup, encoding and matrix loading
+  SymbolTable/       Shared data structures and vocabulary tables
+  SourceGenerator/   Source collection, formatting and file routes
+  Compressor/        Record parsing and engram construction
+  Usrmor/            User-defined morpheme registration
+  main.c             Runtime entry point: run()
+  mainhelpers.c      File handling, engram utilities and binary export
+  Notes.txt          Development journal (in the supplied source)
+Data/                Local input, matrix and export directories
+Vocab/               Agent vocabulary files
+docs/                Language and implementation documentation
+Design direction
+NTL is intended to be one component of a broader human-inspired intelligence architecture. Its role is to make associative information explicit, addressable and transferable between agent components, leaving the interpretation of that information to the agent itself.
 
-Interprets source structure and organizes recognized elements into internal representations.
+The focus at this stage is correctness, a stable language representation, and a dependable foundation for continued development.
 
-### Engram Store
+### Contributing
 
-Manages memory structures, their identifiers, and associated data.
-
-Current development includes dynamic memory buffers, allocation, association management, and storage structures.
-
-### Association Management
-
-Provides mechanisms for organizing relationships between memory keys and their associated information.
-
-### Source Emission
-
-Explores the generation and formatting of NexumNTL representations.
-The architecture is evolving as the language implementation develops.
-
-## Intended Applications
-
-NexumNTL is being designed with several potential applications in mind.
-
-**Artificial cognitive architectures**
-
-Representing memory structures for artificial agents and cognitive units.
-
-**Inter-component communication**
-
-Providing structured representations for information exchanged between components of an artificial cognitive system.
-
-**Knowledge transfer**
-
-Allowing structured knowledge to be exported, imported, and potentially shared between artificial agents.
-
-**Agent training**
-
-Exploring whether structured memory files can provide agents with reusable knowledge.
-
-**Associative memory research**
-
-Investigating how interconnected memory representations might support retrieval, reasoning, and adaptive behavior.
-
-These are research and development goals, not claims of currently demonstrated capabilities.
-
-## Development Roadmap
-
-The following areas represent the project's intended development direction.
-
-### Language Foundation
-- Formalize the NexumNTL grammar.
-- Establish consistent syntax validation.
-- Improve parsing and error reporting.
-- Define memory-key and association semantics.
-
-### Memory Infrastructure
-- Continue developing the engram store.
-- Improve dynamic memory management.
-- Implement reliable association handling.
-- Establish persistent memory identifiers.
-- Develop memory lookup and retrieval mechanisms.
-
-### Language Tooling
-- Expand source parsing capabilities.
-- Improve source emission and formatting.
-- Develop testing and validation infrastructure.
-- Document the language specification.
-
-### Long-Term Research
-- Explore communication between cognitive units.
-- Investigate structured knowledge import and export.
-- Explore integration with Nexum Intelligentia agents.
-- Evaluate associative memory performance and scalability.
-
-*This roadmap describes planned areas of work, not a fixed release schedule. Some foundational work is already in progress.*
-
-## Contributing
-
-Contributions have yet to truly open.
+Contributions are now open; I ask that you please check for any posted Issues before raising any of your own,
+unless you've found a security concern that you'd like to bring attention to.
 
 **AI Policy**: Please refrain from submitting 100% AI generated code.
-I personally use AI in my daily workflow, in the form of seeking answers to syntax questions, looking over code, light debugging, and so forth,
+I personally use AI in my daily workflow, in the form of seeking answers to syntax questions, looking over code, debugging, and so forth,
 but this project has 100% human designed and written from the start and will continue that tradition on.
 There's no need to disclose AI use in your workflow if it's similar to what I've described above.
 Whenever further documentation is needed I will accept looser AI standards around that, but I would like at a minimum for the contributor to take an outline and 
 say it in their voice, or something along those lines, but the rule remains firm whenever it comes to code. 
 
-## Project Philosophy
+### Project Philosophy
 
 NexumNTL is part of a broader effort to investigate alternative approaches to artificial intelligence and computational cognition.
 Its development is guided by curiosity, experimentation, and the belief that meaningful progress sometimes requires exploring architectures beyond established conventions.
 The project does not assume that human-inspired computational structures will necessarily produce intelligence. Instead, it aims to provide tools and representations through which those ideas can be investigated.
 
-## Relationship to Nexum Intelligentia
+### Relationship to Nexum Intelligentia
 
 Nexum Intelligentia is a broader research initiative exploring human-inspired artificial intelligence, including cognitive units, memory, genetics-inspired representations, and agent interaction.
 NexumNTL focuses specifically on the language and memory-representation aspects of that vision.
